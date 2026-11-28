@@ -1316,8 +1316,9 @@ function parseKosa(s) {
 function kunciBenar(pilih, kunci) { if (pilih === undefined || pilih === null || pilih === '') return false; return String(kunci || '').split(',').map(s => s.trim()).includes(String(pilih).trim()); } function soalHTML(q, o = {}) {
   const kunci = String(q.kunci || ''), tampil = !!o.tampilKunci, pilih = o.pilih === undefined ? '' : String(o.pilih);
   const an = tampil ? parseAnalisa(q.analisa) : [];
-  return `<article class="q-card col gap3" aria-label="Soal ${o.nomor || q.nomor || ''}">
-    <div class="row-b wrap"><div class="row wrap"><span class="flex" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--c-primary);color:#fff;font-weight:800;font-family:var(--f-head)">${o.nomor || q.nomor || ''}</span><span class="chip pale jp">${ic('medical_services')} ${esc(q.kamoku || '')}</span>${q.sesi ? `<span class="chip ghost jp">${esc(q.sesi)}${q.bagian ? ' · ' + esc(q.bagian) + 'パート' : ''}</span>` : ''}</div>
+  const no = q.nomor || o.nomor || '';
+  return `<article class="q-card col gap3" aria-label="Soal ${no}">
+    <div class="row-b wrap"><div class="row wrap"><span class="flex" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--c-primary);color:#fff;font-weight:800;font-family:var(--f-head)">${no}</span><span class="chip pale jp">${ic('medical_services')} ${esc(q.kamoku || '')}</span>${q.sesi ? `<span class="chip ghost jp">${esc(q.sesi)}${q.bagian ? ' · ' + esc(q.bagian) + 'パート' : ''}</span>` : ''}</div>
       ${o.noLapor ? '' : `<button class="btn-ico sm" data-act="lapor" data-tipe="${tampil ? 'pembahasan' : 'soal'}" data-id="${esc(q.id)}" aria-label="Laporkan soal">${ic('flag')}</button>`}</div>
     <div class="q-text">${furi(q.soal_jp)}</div>
     ${q.gambar ? `<img src="${esc(q.gambar)}" alt="Gambar soal" loading="lazy" style="border-radius:12px;max-height:340px;object-fit:contain;background:#fff">` : ''}
@@ -1343,9 +1344,9 @@ function trikHTML(q) {
   return `<section class="trik tk-box ${tgCls('soal')}" aria-label="TRIK JITU">
     <div class="tk-head"><span class="tk-bolt">⚡</span><b>TRIK JITU</b><span class="tk-brand">GOUKAKU PEDIA ID</span><span class="tk-bar">｜</span><span class="tk-jphead">${furi('｜合格《ごうかく》への｜近道《ちかみち》')}</span></div>
     <div class="tk-toggle">${togBar('soal')}</div>
-    <div class="tk-body">${part('k', '★ KATA KUNCI', '｜キーワード', t.kata_kunci, t.kata_kunci_id)}${part('r', '❶ RUMUS CEPAT', '｜答《こた》えを｜出《だ》す｜近道《ちかみち》', t.rumus_cepat, t.rumus_cepat_id)}${part('j', '◆ JEMBATAN INGATAN', '｜覚《おぼ》え｜方《かた》', t.jembatan, t.jembatan_id)}${part('a', '! AWAS JEBAKAN', '｜注意《ちゅうい》', t.jebakan, t.jebakan_id)}</div>
+    <div class="tk-body">${part('k', '★ KATA KUNCI', '｜キーワード', t.kata_kunci, t.kata_kunci_id)}${part('r', '❶ RUMUS CEPAT', '｜答《こた》えを｜出《だ》す｜近道《ちかみち》', t.rumus_cepat, t.rumus_cepat_id)}${part('j', '◆ JEMBATAN INGATAN', '｜覚《おぼ》え｜方《かた》', t.jembatan, t.jembatan_id)}${part('a', '! AWAS JEBAKAN', '｜注意《ちゅうい》', t.jebakan, t.jebakan_id)}${kosa}</div>
     <div class="tk-foot"><span>#GoukakuPediaID</span>｜Teman Belajar Kamu｜<span class="tk-red">${furi('｜合格《ごうかく》まで｜一緒《いっしょ》に！')}</span></div>
-  </section>${kosa}`;
+  </section>`;
 }
 ACT.terjemah = () => {
   if (S.route === 'coba') { S.coba.terjemah = !S.coba.terjemah; render(false); return; }
