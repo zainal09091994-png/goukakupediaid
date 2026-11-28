@@ -578,7 +578,7 @@ R.coba = () => {
       <form data-form="coba" class="mt4" novalidate>
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <div class="fld"><label for="cNama">Nama</label><input id="cNama" class="inp" name="nama" required autocomplete="name" placeholder="Nama lengkap"></div>
-        <div class="fld"><label for="cWa">Nomor WhatsApp</label><input id="cWa" class="inp" name="no_wa" required inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx"></div>
+        <div class="fld"><label for="cWa">Nomor WhatsApp</label><input id="cWa" class="inp" name="no_wa" required inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx atau 090xxxxxxxx"></div>
         <div class="fld"><label for="cEm">Email <span class="muted">(opsional)</span></label><input id="cEm" class="inp" name="email" type="email" autocomplete="email" placeholder="nama@email.com"></div>
         <div class="grid g2" style="gap:12px"><div class="fld"><label for="cSt">Tinggal di</label><select id="cSt" class="inp" name="status_tinggal"><option>di Indonesia</option><option>di Jepang</option></select></div>
         <div class="fld"><label for="cTg">Target ujian</label><select id="cTg" class="inp" name="target_ujian">${j.map(x => `<option value="${esc(x.ujian_ke)}">${esc(x.nama)}</option>`).join('')}<option value="">Belum tahu</option></select></div></div>
@@ -621,7 +621,7 @@ R.coba = () => {
 function fWaktuSisa(ms) { const t = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
 FORM.coba = (f, d) => kunciTombol(f, async () => {
   if (!d.nama || d.nama.trim().length < 2) return errField(f, 'nama', 'Nama wajib diisi');
-  if (!/^(\+?62|0)8\d{7,12}$/.test(String(d.no_wa).replace(/[\s-]/g, ''))) return errField(f, 'no_wa', 'Nomor WA tidak valid. Contoh: 08123456789');
+  if (!/^((\+?62|0)8\d{7,12}|(\+?81|0)[789]0\d{8})$/.test(String(d.no_wa).replace(/[\s-]/g, ''))) return errField(f, 'no_wa', 'Nomor WA tidak valid. Indonesia 08xxxxxxxxxx, Jepang 090xxxxxxxx');
   if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) return errField(f, 'email', 'Format email tidak valid');
   errField(f);
   try {
@@ -689,7 +689,7 @@ R.daftar = p => {
       <div class="lbl mb2">Pilih paket</div><div class="col gap2 mb4">${pk.map(x => `<label class="card tap row" style="box-shadow:inset 0 0 0 2px ${x.id === sel ? 'var(--c-primary-2)' : 'var(--c-line)'};padding:12px"><input type="radio" name="paket_id" value="${esc(x.id)}" ${x.id === sel ? 'checked' : ''} data-act="pilihPaket" style="accent-color:var(--c-primary);width:20px;height:20px"><div class="f1"><b>${esc(x.nama)}</b><div class="tiny muted">${esc(x.deskripsi)}</div></div><b class="nowrap">${rp(x.promo ? x.promo.harga : x.harga)}</b></label>`).join('')}</div>
       <div class="fld"><label for="dNama">Nama lengkap</label><input id="dNama" class="inp" name="nama" required autocomplete="name"></div>
       <div class="fld"><label for="dEm">Email</label><input id="dEm" class="inp" name="email" type="email" required autocomplete="email"><span class="hint">Pakai email ini juga saat mengonfirmasi pembayaran ke admin.</span></div>
-      <div class="fld"><label for="dWa">Nomor WhatsApp</label><input id="dWa" class="inp" name="no_wa" required inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx"></div>
+      <div class="fld"><label for="dWa">Nomor WhatsApp</label><input id="dWa" class="inp" name="no_wa" required inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx atau 090xxxxxxxx"></div>
       <div class="fld"><label for="dPw">Buat sandi</label><input id="dPw" class="inp" name="sandi" type="password" required minlength="8" autocomplete="new-password" placeholder="Minimal 8 karakter"></div>
       <div class="fld"><label for="dSt">Tinggal di</label><select id="dSt" class="inp" name="status_tinggal"><option>di Indonesia</option><option>di Jepang</option></select></div>
       <label class="chk mb2"><input type="checkbox" name="setuju" required><span>Saya setuju dengan <a href="javascript:void(0)" data-go="legal" data-id="syarat">Syarat & Ketentuan</a> dan <a href="javascript:void(0)" data-go="legal" data-id="privasi">Kebijakan Privasi</a></span></label>
@@ -702,7 +702,7 @@ FORM.daftar = (f, d) => kunciTombol(f, async () => {
   if (!d.paket_id) return toast('Pilih paket dulu', 'warn');
   if (!d.nama || d.nama.trim().length < 2) return errField(f, 'nama', 'Nama wajib diisi');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email || '')) return errField(f, 'email', 'Format email tidak valid');
-  if (!/^(\+?62|0)8\d{7,12}$/.test(String(d.no_wa).replace(/[\s-]/g, ''))) return errField(f, 'no_wa', 'Nomor WA harus diawali 08 atau 62');
+  if (!/^((\+?62|0)8\d{7,12}|(\+?81|0)[789]0\d{8})$/.test(String(d.no_wa).replace(/[\s-]/g, ''))) return errField(f, 'no_wa', 'Nomor WA tidak valid. Indonesia 08xxxxxxxxxx, Jepang 090xxxxxxxx');
   if (String(d.sandi || '').length < 8) return errField(f, 'sandi', 'Sandi minimal 8 karakter');
   if (!d.setuju) return toast('Centang persetujuan Syarat & Ketentuan dulu ya', 'warn');
   errField(f);
