@@ -486,8 +486,7 @@ R.home = () => {
   <section class="hero"><div class="glow" style="width:260px;height:260px;right:-60px;top:-60px;background:rgba(191,230,246,.2)"></div>
     <div class="hero-in"><div><div class="slides" id="slides">${slides}</div>
       ${hero.length > 1 ? `<div class="row mt3"><button class="btn-ico sm" style="color:#fff" data-act="slide" data-d="-1" aria-label="Sebelumnya">${ic('chevron_left')}</button><div class="dots">${hero.map((h, i) => `<button class="${i === 0 ? 'on' : ''}" data-act="slideKe" data-i="${i}" aria-label="Slide ${i + 1}"></button>`).join('')}</div><button class="btn-ico sm" style="color:#fff" data-act="slide" data-d="1" aria-label="Berikutnya">${ic('chevron_right')}</button></div>` : ''}
-      <div class="mt4">${hitungMundurDepan(P)}</div>
-    </div>${art}</div></section>
+    </div><div class="hero-side">${hitungMundurDepan(P)}${art}</div></div></section>
   <svg class="wave" viewBox="0 0 1200 40" preserveAspectRatio="none"><path d="M0 20 Q 150 0 300 20 T 600 20 T 900 20 T 1200 20" stroke="currentColor" stroke-width="3" fill="none"/></svg>
   ${promo ? `<section class="psec tight" id="promo"><div class="wrapx col gap3">${promo}</div></section>` : ''}
   <section class="psec tight"><div class="wrapx">
