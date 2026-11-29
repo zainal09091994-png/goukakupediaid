@@ -318,7 +318,7 @@ textarea.inp{min-height:96px;resize:vertical;line-height:1.5}
 .timer.low{animation:pulse 1s infinite}
 .qbar{position:fixed;left:0;right:0;bottom:0;z-index:42;background:var(--c-surface);box-shadow:0 -4px 20px rgba(4,28,162,.08);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:space-between}
 @media(min-width:1024px){.qbar{left:calc(var(--side-w) + 40px);right:24px;bottom:16px;border-radius:var(--r)}}
-.qwrap{display:grid;gap:18px}
+.qwrap{display:grid;gap:18px;padding-bottom:96px}
 @media(min-width:1100px){.qwrap{grid-template-columns:minmax(0,7fr) minmax(320px,5fr);align-items:start}}
 .res-hero{text-align:center;padding:24px 16px;border-radius:var(--r-lg);background:var(--grad-hero);color:#fff;position:relative;overflow:hidden}
 .res-hero .score{font-family:var(--f-head);font-size:64px;font-weight:800;line-height:1}
