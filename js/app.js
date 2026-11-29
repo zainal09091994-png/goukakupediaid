@@ -719,6 +719,7 @@ R.masuk = () => {
       <div class="fld"><label for="mPw">Sandi</label><div style="position:relative"><input id="mPw" class="inp" name="sandi" type="password" required autocomplete="current-password" style="padding-right:48px"><button type="button" class="btn-ico sm" style="position:absolute;right:4px;top:5px" data-act="lihatSandi" aria-label="Lihat sandi">${ic('visibility')}</button></div></div>
       <button class="btn btn-primary btn-block" type="submit">Masuk</button>
       <div class="row-b mt3 small"><a href="javascript:void(0)" data-go="lupa">Lupa sandi?</a><a href="javascript:void(0)" data-go="daftar">Daftar baru</a></div></form>
+    <div id="gWrap" class="center mt4" style="display:none"><div class="tiny muted mb2">atau masuk dengan</div><div id="gBtn" style="display:flex;justify-content:center"></div></div>
     <p class="tiny muted center mt4">Satu akun bisa dipakai di maksimal 2 perangkat.</p>
     <div class="center mt3"><a href="javascript:void(0)" class="btn btn-ghost btn-sm" data-go="admin">${ic('admin_panel_settings')} Masuk sebagai Admin</a></div></div></div>`;
 };
@@ -736,6 +737,46 @@ FORM.masuk = (f, d) => kunciTombol(f, async () => {
     else toast(e.message, 'err', 4500);
   }
 });
+
+/* ---------- Masuk dengan Google (Google Identity Services) ---------- */
+let _gsiLoad = null, _gcid;
+function muatGSI() {
+  if (_gsiLoad) return _gsiLoad;
+  _gsiLoad = new Promise((res, rej) => {
+    if (window.google && google.accounts && google.accounts.id) return res();
+    const sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.defer = true;
+    sc.onload = () => res(); sc.onerror = () => rej(new Error('Gagal memuat Google'));
+    document.head.appendChild(sc);
+  });
+  return _gsiLoad;
+}
+AFTER.masuk = async () => {
+  const wrap = $('#gWrap'), box = $('#gBtn');
+  if (!wrap || !box) return;
+  try {
+    if (_gcid === undefined) { const c = await API.call('p.google.config', {}, { silent: true }); _gcid = c.client_id || ''; }
+    if (!_gcid) return;
+    await muatGSI();
+    google.accounts.id.initialize({ client_id: _gcid, callback: masukGoogle, ux_mode: 'popup' });
+    google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: 280 });
+    wrap.style.display = '';
+  } catch (e) { console.warn('Google Sign-In tidak tersedia:', e); }
+};
+async function masukGoogle(resp) {
+  if (!resp || !resp.credential) return;
+  try {
+    const r = await API.call('p.google.login', { credential: resp.credential, device_id: deviceId(), nama_perangkat: deviceName() });
+    S.auth = { token: r.token, role: 'member', email: r.member.email, nama: r.member.nama };
+    LS.set('gp_auth', S.auth); LS.set('gp_last_email', r.member.email);
+    S.boot = LS.get('gp_boot_' + r.member.email);
+    await muatBoot(!!S.boot);
+    go('m/beranda', {}, { replace: true });
+  } catch (e) {
+    if (e.code === 'MAKS_PERANGKAT') { const wa = S.pub && S.pub.brand.wa; modal(`<p>${esc(e.message)}</p>${wa ? `<a class="btn btn-ok btn-block mt4" target="_blank" rel="noopener" href="${waLink(wa, 'Halo admin, mohon reset perangkat akun saya.')}">${WA_SVG.replace('<svg', '<svg width="20" height="20"')} Hubungi Admin</a>` : ''}`, { title: 'Batas 2 perangkat' }); }
+    else toast(e.message, 'err', 5000);
+  }
+}
 
 /* ---------- Lupa sandi ---------- */
 R.lupa = () => {
