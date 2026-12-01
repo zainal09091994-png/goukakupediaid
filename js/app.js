@@ -1348,9 +1348,9 @@ function trikHTML(q) {
   return `<section class="trik tk-box ${tgCls('soal')}" id="bagian-trik" aria-label="TRIK JITU">
     <div class="tk-head"><span class="tk-bolt">⚡</span><b>TRIK JITU</b><span class="tk-brand">GOUKAKU PEDIA ID</span><span class="tk-bar">｜</span><span class="tk-jphead">${furi('｜合格《ごうかく》への｜近道《ちかみち》')}</span><button class="btn-ico sm tk-lipat" data-act="lipatBagian" data-b="trik" aria-label="Lipat atau buka TRIK JITU" style="margin-left:auto;color:#fff">${ic(tutup ? 'expand_more' : 'expand_less')}</button></div>
     <div class="tk-toggle">${togBar('soal')}</div>
-    <div class="tk-body" ${tutup ? 'hidden' : ''}>${part('k', '★ KATA KUNCI', '｜キーワード', t.kata_kunci, t.kata_kunci_id)}${part('r', '❶ RUMUS CEPAT', '｜答《こた》えを｜出《だ》す｜近道《ちかみち》', t.rumus_cepat, t.rumus_cepat_id)}${part('j', '◆ JEMBATAN INGATAN', '｜覚《おぼ》え｜方《かた》', t.jembatan, t.jembatan_id)}${part('a', '! AWAS JEBAKAN', '｜注意《ちゅうい》', t.jebakan, t.jebakan_id)}</div>
+    <div class="tk-body" ${tutup ? 'hidden' : ''}>${part('k', '★ KATA KUNCI', '｜キーワード', t.kata_kunci, t.kata_kunci_id)}${part('r', '❶ RUMUS CEPAT', '｜答《こた》えを｜出《だ》す｜近道《ちかみち》', t.rumus_cepat, t.rumus_cepat_id)}${part('j', '◆ JEMBATAN INGATAN', '｜覚《おぼ》え｜方《かた》', t.jembatan, t.jembatan_id)}${part('a', '! AWAS JEBAKAN', '｜注意《ちゅうい》', t.jebakan, t.jebakan_id)}${kosa}</div>
     <div class="tk-foot" ${tutup ? 'hidden' : ''}><span>#GoukakuPediaID</span>｜Teman Belajar Kamu｜<span class="tk-red">${furi('｜合格《ごうかく》まで｜一緒《いっしょ》に！')}</span></div>
-  </section>${kosa}`;
+  </section>`;
 }
 ACT.terjemah = () => {
   if (S.route === 'coba') { S.coba.terjemah = !S.coba.terjemah; render(false); return; }
