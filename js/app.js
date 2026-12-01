@@ -1505,7 +1505,6 @@ ACT.jawab = el => {
   Q.jawab[q.id] = el.dataset.v;
   if (Q.mode === 'latihan') { Q.cek[q.id] = 1; catatAktivitas(); }
   simpanKuis(); render(false);
-  if (Q.mode === 'latihan') setTimeout(() => { const t = $('.trik') || $('.an'); if (t && window.innerWidth < 1100) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
 };
 ACT.qNav = el => { const Q = S.quiz; Q.idx = Math.max(0, Math.min(Q.soal.length - 1, Q.idx + num(el.dataset.d))); simpanKuis(); render(true); };
 ACT.keSoal = el => { closeModal(); S.quiz.idx = num(el.dataset.i); simpanKuis(); render(true); };
