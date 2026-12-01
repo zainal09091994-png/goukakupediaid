@@ -280,7 +280,8 @@ textarea.inp{min-height:96px;resize:vertical;line-height:1.5}
 .q-top{position:sticky;top:calc(var(--top-h) + env(safe-area-inset-top));z-index:30;background:var(--c-bg);padding:8px 0}
 .q-card{background:var(--c-surface);border-radius:var(--r-lg);box-shadow:var(--sh);padding:18px}
 .q-text{font-family:var(--f-jp);font-size:18px;line-height:2.1;color:var(--c-ink);background:var(--c-s1);border-radius:12px;padding:12px 14px}
-.q-text rt,.opt rt{font-size:9px}
+.q-text rt,.opt rt{font-size:11px}
+@media(min-width:1400px){.q-text{font-size:20px}}
 .trans{background:var(--c-pale);border-radius:12px;padding:12px 14px;color:var(--c-ink);font-size:14.5px}
 [data-theme="dark"] .trans{background:#12305a}
 .opts{display:flex;flex-direction:column;gap:10px}
@@ -319,9 +320,17 @@ textarea.inp{min-height:96px;resize:vertical;line-height:1.5}
 .qbar{position:fixed;left:0;right:0;bottom:0;z-index:42;background:var(--c-surface);box-shadow:0 -4px 20px rgba(4,28,162,.08);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:space-between}
 @media(min-width:1024px){.qbar{left:calc(var(--side-w) + 40px);right:24px;bottom:16px;border-radius:var(--r)}}
 .qwrap{display:grid;gap:18px;padding-bottom:96px}
-@media(min-width:1100px){.qwrap{grid-template-columns:minmax(0,7fr) minmax(320px,5fr);align-items:start}}
-/* TRIK JITU di kolom kanan desktop: menempel di bawah bar soal (q-top) agar bagian atasnya tidak tertutup */
-@media(min-width:1100px){.qwrap>div:last-child>.tk-box{position:sticky;top:calc(var(--top-h) + 96px);max-height:calc(100vh - var(--top-h) - 120px);z-index:1}}
+#bagian-analisa,#bagian-trik{scroll-margin-top:calc(var(--top-h) + 110px)}
+.bagian-isi[hidden],.tk-body[hidden],.tk-foot[hidden]{display:none!important}
+/* Desktop: soal di kiri lebar, navigasi kompak di kanan atas, TRIK JITU lebar penuh di bawah analisa. HP tidak berubah. */
+@media(min-width:1100px){
+.qwrap{grid-template-columns:minmax(0,1fr) 220px;align-items:start}
+.qwrap>div:last-child{display:contents}
+.qwrap>div:first-child{grid-column:1;grid-row:1}
+.qwrap>div:last-child>.card.col{grid-column:2;grid-row:1}
+.qwrap>div:last-child>.trik,.qwrap>div:last-child>.card:not(.col){grid-column:1/-1;grid-row:2}
+.qwrap>div:last-child>.trik.tk-box{max-height:none;overflow:visible}
+}
 .res-hero{text-align:center;padding:24px 16px;border-radius:var(--r-lg);background:var(--grad-hero);color:#fff;position:relative;overflow:hidden}
 .res-hero .score{font-family:var(--f-head);font-size:64px;font-weight:800;line-height:1}
 

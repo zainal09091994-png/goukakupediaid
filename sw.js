@@ -1,8 +1,8 @@
-/* Service Worker Goukaku Pedia ID — build b2bbc95e
- * - Aset aplikasi: stale-while-revalidate (buka instan, update di latar)
+/* Service Worker Goukaku Pedia ID — build netfirst-1
+ * - Aset aplikasi: network-first (selalu ambil yang terbaru; cache hanya saat offline)
  * - API Apps Script: SELALU jaringan (tidak pernah di-cache)
  * - Font & pustaka CDN: cache-first */
-const VER = 'gp-b2bbc95e';
+const VER = 'gp-netfirst-1';
 const CORE = ['./', './index.html', './css/style.css?v=b2bbc95e', './js/config.js?v=b2bbc95e', './js/app.js?v=b2bbc95e', './manifest.json', './favicon.png', './logo.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VER).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -16,10 +16,17 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
-  e.respondWith(caches.open(VER).then(async c => {
+  e.respondWith((async () => {
+    const c = await caches.open(VER);
     const key = req.mode === 'navigate' ? './index.html' : req;
-    const hit = await c.match(key);
-    const net = fetch(req).then(r => { if (r.ok) c.put(key, r.clone()); return r; }).catch(() => hit);
-    return hit || net;
-  }));
+    try {
+      const r = await fetch(req);
+      if (r.ok) c.put(key, r.clone());
+      return r;
+    } catch (err) {
+      const hit = await c.match(key);
+      if (hit) return hit;
+      throw err;
+    }
+  })());
 });
