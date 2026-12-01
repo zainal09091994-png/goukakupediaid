@@ -597,9 +597,9 @@ R.coba = () => {
     const terjawab = c.soal.filter(s => c.jawab[s.id] !== undefined).length;
     return `<div class="wrapx" style="max-width:820px;padding-top:16px;padding-bottom:100px">
       <div class="row-b mb3"><span class="chip">${ic('timer')} ${c.sesi === '午前' ? '午前 · Aパート' : '午後 · Bパート & Cパート'}</span><b id="cobaWaktu" class="small">${fWaktuSisa(c.akhir - Date.now())}</b></div>
-      <div class="row-b mb3"><span class="tiny muted">Soal ${c.idx + 1} / ${n}</span><span class="tiny muted">Terjawab ${terjawab} / ${n} di sesi ini</span></div>
+      <div class="row-b mb3"><span class="tiny muted">Soal ${noSoal(c.soal, c.idx, pakaiNomor(c.soal))}${pakaiNomor(c.soal) ? ` (${c.idx + 1} / ${n})` : ` / ${n}`}</span><span class="tiny muted">Terjawab ${terjawab} / ${n} di sesi ini</span></div>
       <div class="bar mb4"><i style="width:${pct(terjawab, n)}%"></i></div>
-      ${soalHTML(q, { pilih: jaw, terjemah: c.terjemah, nomor: c.idx + 1 })}
+      ${soalHTML(q, { pilih: jaw, terjemah: c.terjemah, nomor: noSoal(c.soal, c.idx, pakaiNomor(c.soal)) })}
       <div class="row-b mt4"><button class="btn btn-light" data-act="cobaNav" data-d="-1" ${c.idx === 0 ? 'disabled' : ''}>${ic('chevron_left')} Sebelumnya</button>
       ${c.idx < n - 1 ? `<button class="btn btn-primary" data-act="cobaNav" data-d="1">Berikutnya ${ic('chevron_right')}</button>` : `<button class="btn btn-red" data-act="cobaSelesai">${c.sesi === '午前' ? 'Selesai Sesi 午前' : 'Selesai & Kirim Skor'} ${ic('flag')}</button>`}</div></div>`;
   }
@@ -1462,6 +1462,11 @@ function mulaiLatihanBebas(soal, label, tag) {
 }
 function simpanKuis() { if (S.quiz) LS.set('gp_quiz', S.quiz); }
 
+/* Nomor asli soal (kolom nomor) dipakai bila semua soal dari satu paket; latihan campuran tetap 1,2,3 */
+function pakaiNomor(list) { return !!(list && list.length && list.every(s => s.nomor && s.paket_soal_id === list[0].paket_soal_id)); }
+function noSoal(list, i, pn) { return pn ? list[i].nomor : i + 1; }
+function rentangNo(list, pn) { if (!pn) return '1–' + list.length; const a = list.map(s => +s.nomor); return Math.min(...a) + '–' + Math.max(...a); }
+
 /* ---------- Layar kuis ---------- */
 let _qTimer = null, _qSave = null;
 R['m/kuis'] = () => {
@@ -1471,13 +1476,14 @@ R['m/kuis'] = () => {
   const sudah = review || (!ujian && Q.cek[q.id]);
   const terj = tgGet('soal').terj;
   const dijawab = Object.keys(Q.jawab).length;
-  const nav = `<div class="qnav">${Q.soal.map((s, i) => { const j = Q.jawab[s.id]; let c = ''; if (review || (!ujian && Q.cek[s.id])) c = j === undefined ? '' : kunciBenar(j, s.kunci) ? 'ok' : 'bad'; else if (j !== undefined) c = 'ans'; return `<button class="${c} ${i === Q.idx ? 'cur' : ''} ${Q.ragu[s.id] ? 'ragu' : ''}" data-act="keSoal" data-i="${i}" aria-label="Soal ${i + 1}">${i + 1}</button>`; }).join('')}</div>`;
-  const top = `<div class="q-top"><div class="card row-b wrap" style="padding:10px 14px"><div class="row wrap gap2"><span class="chip jp">${esc(Q.jenis)}</span><b class="small">Soal ${Q.idx + 1} dari ${n}</b>${ujian ? `<span class="tiny muted">${dijawab} dijawab</span>` : ''}</div>
+  const pn = pakaiNomor(Q.soal);
+  const nav = `<div class="qnav">${Q.soal.map((s, i) => { const j = Q.jawab[s.id]; let c = ''; if (review || (!ujian && Q.cek[s.id])) c = j === undefined ? '' : kunciBenar(j, s.kunci) ? 'ok' : 'bad'; else if (j !== undefined) c = 'ans'; return `<button class="${c} ${i === Q.idx ? 'cur' : ''} ${Q.ragu[s.id] ? 'ragu' : ''}" data-act="keSoal" data-i="${i}" aria-label="Soal ${noSoal(Q.soal, i, pn)}">${noSoal(Q.soal, i, pn)}</button>`; }).join('')}</div>`;
+  const top = `<div class="q-top"><div class="card row-b wrap" style="padding:10px 14px"><div class="row wrap gap2"><span class="chip jp">${esc(Q.jenis)}</span><b class="small">Soal ${noSoal(Q.soal, Q.idx, pn)}${pn ? ` <span class="tiny muted">(${Q.idx + 1} dari ${n})</span>` : ` dari ${n}`}</b>${ujian ? `<span class="tiny muted">${dijawab} dijawab</span>` : ''}</div>
     <div class="row gap2">${ujian ? `<button class="btn btn-light btn-sm" data-act="ragu">${ic('flag', Q.ragu[q.id] ? 'fill' : '')} <span style="color:${Q.ragu[q.id] ? 'var(--c-amber)' : 'inherit'}">Ragu-ragu</span></button><span class="timer" id="qTimer" aria-live="off">${ic('timer')}<span>--:--</span></span>` : review ? '<span class="chip pale">Mode pembahasan</span>' : `<span class="chip ok">${ic('bolt')} Pembahasan langsung</span>`}</div></div></div>`;
   const side = `<div class="col gap3">${sudah ? trikHTML(q) || '<div class="card small muted">TRIK JITU untuk soal ini belum tersedia.</div>' : ''}
-    <div class="card col gap3 ${sudah ? 'only-d' : ''}"><div class="row-b"><b class="small">Navigasi Cepat (1–${n})</b>${ujian ? '' : `<span class="tiny muted">${Object.keys(Q.cek).length}/${n} dibahas</span>`}</div>${nav}
+    <div class="card col gap3 ${sudah ? 'only-d' : ''}"><div class="row-b"><b class="small">Navigasi Cepat (${rentangNo(Q.soal, pn)})</b>${ujian ? '' : `<span class="tiny muted">${Object.keys(Q.cek).length}/${n} dibahas</span>`}</div>${nav}
       ${review ? '' : `<button class="btn ${ujian ? 'btn-red' : 'btn-primary'} btn-block" data-act="selesaiKuis">${ic('flag')} ${ujian ? 'Selesai & Kumpulkan' : 'Selesai Latihan'}</button>`}</div></div>`;
-  return `<div class="${tgCls('soal')}">${togBar('soal')}${top}<div class="qwrap"><div class="col gap3">${soalHTML(q, { pilih: Q.jawab[q.id], tampilKunci: sudah, terjemah: terj, nomor: Q.idx + 1, navBantu: true })}</div>${side}</div>
+  return `<div class="${tgCls('soal')}">${togBar('soal')}${top}<div class="qwrap"><div class="col gap3">${soalHTML(q, { pilih: Q.jawab[q.id], tampilKunci: sudah, terjemah: terj, nomor: noSoal(Q.soal, Q.idx, pn), navBantu: true })}</div>${side}</div>
     <div class="qbar"><button class="btn btn-light" data-act="qNav" data-d="-1" ${Q.idx === 0 ? 'disabled' : ''}>${ic('arrow_back')}<span class="only-d">Sebelumnya</span></button>
       <button class="btn btn-light only-m" data-act="daftarSoal">${ic('grid_view')} Daftar Soal</button>
       ${Q.idx < n - 1 ? `<button class="btn btn-primary" data-act="qNav" data-d="1"><span>Berikutnya</span>${ic('arrow_forward')}</button>` : review ? `<button class="btn btn-primary" data-act="back">Selesai ${ic('check')}</button>` : `<button class="btn ${ujian ? 'btn-red' : 'btn-primary'}" data-act="selesaiKuis">Selesai ${ic('flag')}</button>`}</div></div>`;
