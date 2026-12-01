@@ -486,7 +486,8 @@ R.home = () => {
   <section class="hero"><div class="glow" style="width:260px;height:260px;right:-60px;top:-60px;background:rgba(191,230,246,.2)"></div>
     <div class="hero-in"><div><div class="slides" id="slides">${slides}</div>
       ${hero.length > 1 ? `<div class="row mt3"><button class="btn-ico sm" style="color:#fff" data-act="slide" data-d="-1" aria-label="Sebelumnya">${ic('chevron_left')}</button><div class="dots">${hero.map((h, i) => `<button class="${i === 0 ? 'on' : ''}" data-act="slideKe" data-i="${i}" aria-label="Slide ${i + 1}"></button>`).join('')}</div><button class="btn-ico sm" style="color:#fff" data-act="slide" data-d="1" aria-label="Berikutnya">${ic('chevron_right')}</button></div>` : ''}
-    </div><div class="hero-side">${hitungMundurDepan(P)}${art}</div></div></section>
+      <div class="mt4">${hitungMundurDepan(P)}</div>
+    </div>${art}</div></section>
   <svg class="wave" viewBox="0 0 1200 40" preserveAspectRatio="none"><path d="M0 20 Q 150 0 300 20 T 600 20 T 900 20 T 1200 20" stroke="currentColor" stroke-width="3" fill="none"/></svg>
   ${promo ? `<section class="psec tight" id="promo"><div class="wrapx col gap3">${promo}</div></section>` : ''}
   <section class="psec tight"><div class="wrapx">
@@ -577,7 +578,7 @@ R.coba = () => {
       <form data-form="coba" class="mt4" novalidate>
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <div class="fld"><label for="cNama">Nama</label><input id="cNama" class="inp" name="nama" required autocomplete="name" placeholder="Nama lengkap"></div>
-        <div class="fld"><label for="cWa">Nomor WhatsApp</label><input id="cWa" class="inp" name="no_wa" required inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx atau 090xxxxxxxx"></div>
+        <div class="fld"><label for="cWa">Nomor WhatsApp</label><input id="cWa" class="inp" name="no_wa" required inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx"></div>
         <div class="fld"><label for="cEm">Email <span class="muted">(opsional)</span></label><input id="cEm" class="inp" name="email" type="email" autocomplete="email" placeholder="nama@email.com"></div>
         <div class="grid g2" style="gap:12px"><div class="fld"><label for="cSt">Tinggal di</label><select id="cSt" class="inp" name="status_tinggal"><option>di Indonesia</option><option>di Jepang</option></select></div>
         <div class="fld"><label for="cTg">Target ujian</label><select id="cTg" class="inp" name="target_ujian">${j.map(x => `<option value="${esc(x.ujian_ke)}">${esc(x.nama)}</option>`).join('')}<option value="">Belum tahu</option></select></div></div>
@@ -620,7 +621,7 @@ R.coba = () => {
 function fWaktuSisa(ms) { const t = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
 FORM.coba = (f, d) => kunciTombol(f, async () => {
   if (!d.nama || d.nama.trim().length < 2) return errField(f, 'nama', 'Nama wajib diisi');
-  if (!/^((\+?62|0)8\d{7,12}|(\+?81|0)[789]0\d{8})$/.test(String(d.no_wa).replace(/[\s-]/g, ''))) return errField(f, 'no_wa', 'Nomor WA tidak valid. Indonesia 08xxxxxxxxxx, Jepang 090xxxxxxxx');
+  if (!/^(\+?62|0)8\d{7,12}$/.test(String(d.no_wa).replace(/[\s-]/g, ''))) return errField(f, 'no_wa', 'Nomor WA tidak valid. Contoh: 08123456789');
   if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) return errField(f, 'email', 'Format email tidak valid');
   errField(f);
   try {
@@ -688,7 +689,7 @@ R.daftar = p => {
       <div class="lbl mb2">Pilih paket</div><div class="col gap2 mb4">${pk.map(x => `<label class="card tap row" style="box-shadow:inset 0 0 0 2px ${x.id === sel ? 'var(--c-primary-2)' : 'var(--c-line)'};padding:12px"><input type="radio" name="paket_id" value="${esc(x.id)}" ${x.id === sel ? 'checked' : ''} data-act="pilihPaket" style="accent-color:var(--c-primary);width:20px;height:20px"><div class="f1"><b>${esc(x.nama)}</b><div class="tiny muted">${esc(x.deskripsi)}</div></div><b class="nowrap">${rp(x.promo ? x.promo.harga : x.harga)}</b></label>`).join('')}</div>
       <div class="fld"><label for="dNama">Nama lengkap</label><input id="dNama" class="inp" name="nama" required autocomplete="name"></div>
       <div class="fld"><label for="dEm">Email</label><input id="dEm" class="inp" name="email" type="email" required autocomplete="email"><span class="hint">Pakai email ini juga saat mengonfirmasi pembayaran ke admin.</span></div>
-      <div class="fld"><label for="dWa">Nomor WhatsApp</label><input id="dWa" class="inp" name="no_wa" required inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx atau 090xxxxxxxx"></div>
+      <div class="fld"><label for="dWa">Nomor WhatsApp</label><input id="dWa" class="inp" name="no_wa" required inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx"></div>
       <div class="fld"><label for="dPw">Buat sandi</label><input id="dPw" class="inp" name="sandi" type="password" required minlength="8" autocomplete="new-password" placeholder="Minimal 8 karakter"></div>
       <div class="fld"><label for="dSt">Tinggal di</label><select id="dSt" class="inp" name="status_tinggal"><option>di Indonesia</option><option>di Jepang</option></select></div>
       <label class="chk mb2"><input type="checkbox" name="setuju" required><span>Saya setuju dengan <a href="javascript:void(0)" data-go="legal" data-id="syarat">Syarat & Ketentuan</a> dan <a href="javascript:void(0)" data-go="legal" data-id="privasi">Kebijakan Privasi</a></span></label>
@@ -701,7 +702,7 @@ FORM.daftar = (f, d) => kunciTombol(f, async () => {
   if (!d.paket_id) return toast('Pilih paket dulu', 'warn');
   if (!d.nama || d.nama.trim().length < 2) return errField(f, 'nama', 'Nama wajib diisi');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email || '')) return errField(f, 'email', 'Format email tidak valid');
-  if (!/^((\+?62|0)8\d{7,12}|(\+?81|0)[789]0\d{8})$/.test(String(d.no_wa).replace(/[\s-]/g, ''))) return errField(f, 'no_wa', 'Nomor WA tidak valid. Indonesia 08xxxxxxxxxx, Jepang 090xxxxxxxx');
+  if (!/^(\+?62|0)8\d{7,12}$/.test(String(d.no_wa).replace(/[\s-]/g, ''))) return errField(f, 'no_wa', 'Nomor WA harus diawali 08 atau 62');
   if (String(d.sandi || '').length < 8) return errField(f, 'sandi', 'Sandi minimal 8 karakter');
   if (!d.setuju) return toast('Centang persetujuan Syarat & Ketentuan dulu ya', 'warn');
   errField(f);
@@ -718,7 +719,6 @@ R.masuk = () => {
       <div class="fld"><label for="mPw">Sandi</label><div style="position:relative"><input id="mPw" class="inp" name="sandi" type="password" required autocomplete="current-password" style="padding-right:48px"><button type="button" class="btn-ico sm" style="position:absolute;right:4px;top:5px" data-act="lihatSandi" aria-label="Lihat sandi">${ic('visibility')}</button></div></div>
       <button class="btn btn-primary btn-block" type="submit">Masuk</button>
       <div class="row-b mt3 small"><a href="javascript:void(0)" data-go="lupa">Lupa sandi?</a><a href="javascript:void(0)" data-go="daftar">Daftar baru</a></div></form>
-    <div id="gWrap" class="center mt4" style="display:none"><div class="tiny muted mb2">atau masuk dengan</div><div id="gBtn" style="display:flex;justify-content:center"></div></div>
     <p class="tiny muted center mt4">Satu akun bisa dipakai di maksimal 2 perangkat.</p>
     <div class="center mt3"><a href="javascript:void(0)" class="btn btn-ghost btn-sm" data-go="admin">${ic('admin_panel_settings')} Masuk sebagai Admin</a></div></div></div>`;
 };
@@ -736,46 +736,6 @@ FORM.masuk = (f, d) => kunciTombol(f, async () => {
     else toast(e.message, 'err', 4500);
   }
 });
-
-/* ---------- Masuk dengan Google (Google Identity Services) ---------- */
-let _gsiLoad = null, _gcid;
-function muatGSI() {
-  if (_gsiLoad) return _gsiLoad;
-  _gsiLoad = new Promise((res, rej) => {
-    if (window.google && google.accounts && google.accounts.id) return res();
-    const sc = document.createElement('script');
-    sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.defer = true;
-    sc.onload = () => res(); sc.onerror = () => rej(new Error('Gagal memuat Google'));
-    document.head.appendChild(sc);
-  });
-  return _gsiLoad;
-}
-AFTER.masuk = async () => {
-  const wrap = $('#gWrap'), box = $('#gBtn');
-  if (!wrap || !box) return;
-  try {
-    if (_gcid === undefined) { const c = await API.call('p.google.config', {}, { silent: true }); _gcid = c.client_id || ''; }
-    if (!_gcid) return;
-    await muatGSI();
-    google.accounts.id.initialize({ client_id: _gcid, callback: masukGoogle, ux_mode: 'popup' });
-    google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: 280 });
-    wrap.style.display = '';
-  } catch (e) { console.warn('Google Sign-In tidak tersedia:', e); }
-};
-async function masukGoogle(resp) {
-  if (!resp || !resp.credential) return;
-  try {
-    const r = await API.call('p.google.login', { credential: resp.credential, device_id: deviceId(), nama_perangkat: deviceName() });
-    S.auth = { token: r.token, role: 'member', email: r.member.email, nama: r.member.nama };
-    LS.set('gp_auth', S.auth); LS.set('gp_last_email', r.member.email);
-    S.boot = LS.get('gp_boot_' + r.member.email);
-    await muatBoot(!!S.boot);
-    go('m/beranda', {}, { replace: true });
-  } catch (e) {
-    if (e.code === 'MAKS_PERANGKAT') { const wa = S.pub && S.pub.brand.wa; modal(`<p>${esc(e.message)}</p>${wa ? `<a class="btn btn-ok btn-block mt4" target="_blank" rel="noopener" href="${waLink(wa, 'Halo admin, mohon reset perangkat akun saya.')}">${WA_SVG.replace('<svg', '<svg width="20" height="20"')} Hubungi Admin</a>` : ''}`, { title: 'Batas 2 perangkat' }); }
-    else toast(e.message, 'err', 5000);
-  }
-}
 
 /* ---------- Lupa sandi ---------- */
 R.lupa = () => {
@@ -1356,9 +1316,8 @@ function parseKosa(s) {
 function kunciBenar(pilih, kunci) { if (pilih === undefined || pilih === null || pilih === '') return false; return String(kunci || '').split(',').map(s => s.trim()).includes(String(pilih).trim()); } function soalHTML(q, o = {}) {
   const kunci = String(q.kunci || ''), tampil = !!o.tampilKunci, pilih = o.pilih === undefined ? '' : String(o.pilih);
   const an = tampil ? parseAnalisa(q.analisa) : [];
-  const no = q.nomor || o.nomor || '';
-  return `<article class="q-card col gap3" aria-label="Soal ${no}">
-    <div class="row-b wrap"><div class="row wrap"><span class="flex" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--c-primary);color:#fff;font-weight:800;font-family:var(--f-head)">${no}</span><span class="chip pale jp">${ic('medical_services')} ${esc(q.kamoku || '')}</span>${q.sering_keluar ? '<span class="chip red">\u2605 Sering keluar</span>' : ''}${q.sesi ? `<span class="chip ghost jp">${esc(q.sesi)}${q.bagian ? ' · ' + esc(q.bagian) + 'パート' : ''}</span>` : ''}</div>
+  return `<article class="q-card col gap3" aria-label="Soal ${o.nomor || q.nomor || ''}">
+    <div class="row-b wrap"><div class="row wrap"><span class="flex" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--c-primary);color:#fff;font-weight:800;font-family:var(--f-head)">${o.nomor || q.nomor || ''}</span><span class="chip pale jp">${ic('medical_services')} ${esc(q.kamoku || '')}</span>${q.sesi ? `<span class="chip ghost jp">${esc(q.sesi)}${q.bagian ? ' · ' + esc(q.bagian) + 'パート' : ''}</span>` : ''}</div>
       ${o.noLapor ? '' : `<button class="btn-ico sm" data-act="lapor" data-tipe="${tampil ? 'pembahasan' : 'soal'}" data-id="${esc(q.id)}" aria-label="Laporkan soal">${ic('flag')}</button>`}</div>
     <div class="q-text">${furi(q.soal_jp)}</div>
     ${q.gambar ? `<img src="${esc(q.gambar)}" alt="Gambar soal" loading="lazy" style="border-radius:12px;max-height:340px;object-fit:contain;background:#fff">` : ''}
@@ -1371,9 +1330,13 @@ function kunciBenar(pilih, kunci) { if (pilih === undefined || pilih === null ||
         <span class="n">${ok ? '✓' : bad ? '✕' : n}</span><span class="f1">${ok || bad ? `<span class="tiny bold" style="color:${ok ? 'var(--c-ok)' : 'var(--c-bad)'}">${ok ? 'KUNCI JAWABAN BENAR (正解)' : 'JAWABAN KAMU (KURANG TEPAT)'}</span>` : ''}
         <span class="jp">${furi(p.jp)}</span>${(o.terjemah || tampil) && p.id ? `<span class="id">${esc(p.id)}</span>` : ''}</span></button>`;
     }).join('')}</div>
-    ${tampil && an.length ? `<div class="col gap2"><div class="tiny bold muted" style="letter-spacing:.06em">ANALISA SETIAP PILIHAN (○×)</div>${an.map(a => `<div class="an"><span class="mk ${a.ok ? 'o' : 'x'}">${a.ok ? '○' : '×'}</span><div><b>${a.n}.</b> <span class="jp">${furi(a.jp)}</span><div class="muted small">${esc(a.id)}</div></div></div>`).join('')}</div>` : ''}
+    ${o.navBantu && tampil && (an.length || adaTrik(q)) ? `<div class="row gap2 wrap">${an.length ? `<button class="btn btn-light btn-sm" data-act="lihatBagian" data-t="#bagian-analisa">${ic('arrow_downward')} Lihat analisa</button>` : ''}${adaTrik(q) ? `<button class="btn btn-light btn-sm" data-act="lihatBagian" data-t="#bagian-trik">${ic('arrow_downward')} Lihat TRIK JITU</button>` : ''}</div>` : ''}
+    ${tampil && an.length ? `<div class="col gap2 bagian" id="bagian-analisa"><div class="row-b"><div class="tiny bold muted" style="letter-spacing:.06em">ANALISA SETIAP PILIHAN (○×)</div><button class="btn-ico sm" data-act="lipatBagian" data-b="an" aria-label="Lipat atau buka analisa">${ic(S.ui.lipat && S.ui.lipat.an ? 'expand_more' : 'expand_less')}</button></div><div class="bagian-isi" ${S.ui.lipat && S.ui.lipat.an ? 'hidden' : ''}>${an.map(a => `<div class="an"><span class="mk ${a.ok ? 'o' : 'x'}">${a.ok ? '○' : '×'}</span><div><b>${a.n}.</b> <span class="jp">${furi(a.jp)}</span><div class="muted small">${esc(a.id)}</div></div></div>`).join('')}</div></div>` : ''}
   </article>`;
 }
+function adaTrik(q) { const t = q.trik || {}; return !!(t.kata_kunci || t.rumus_cepat || t.jembatan || t.jebakan); }
+ACT.lihatBagian = el => { const t = document.querySelector(el.dataset.t); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+ACT.lipatBagian = el => { S.ui.lipat = S.ui.lipat || {}; const b = el.dataset.b; S.ui.lipat[b] = !S.ui.lipat[b]; render(false); };
 function trikHTML(q) {
   const t = q.trik || {}, ks = parseKosa(q.kosakata);
   if (!t.kata_kunci && !t.rumus_cepat && !t.jembatan && !t.jebakan) return '';
@@ -1381,12 +1344,13 @@ function trikHTML(q) {
       <div class="tk-row"><span class="tk-chip tk-${cls}">${chip}</span><span class="tk-sub">${furi(sub)}</span></div>
       <div class="tk-jp">${md(txt)}</div>${id ? `<div class="tk-id trik-id">${md(id)}</div>` : ''}</div>` : '';
   const kosa = ks.length ? `<div class="tk-kosa mt3"><div class="tiny bold" style="letter-spacing:.06em">KOSAKATA PENTING</div>${ks.map(k => `<span class="vchip"><b>${furi(k.jp)}</b>${k.arti ? ' <span class="terj">' + esc(k.arti) + '</span>' : ''}</span>`).join('')}</div>` : '';
-  return `<section class="trik tk-box ${tgCls('soal')}" aria-label="TRIK JITU">
-    <div class="tk-head"><span class="tk-bolt">⚡</span><b>TRIK JITU</b><span class="tk-brand">GOUKAKU PEDIA ID</span><span class="tk-bar">｜</span><span class="tk-jphead">${furi('｜合格《ごうかく》への｜近道《ちかみち》')}</span></div>
+  const tutup = !!(S.ui.lipat && S.ui.lipat.trik);
+  return `<section class="trik tk-box ${tgCls('soal')}" id="bagian-trik" aria-label="TRIK JITU">
+    <div class="tk-head"><span class="tk-bolt">⚡</span><b>TRIK JITU</b><span class="tk-brand">GOUKAKU PEDIA ID</span><span class="tk-bar">｜</span><span class="tk-jphead">${furi('｜合格《ごうかく》への｜近道《ちかみち》')}</span><button class="btn-ico sm tk-lipat" data-act="lipatBagian" data-b="trik" aria-label="Lipat atau buka TRIK JITU" style="margin-left:auto;color:#fff">${ic(tutup ? 'expand_more' : 'expand_less')}</button></div>
     <div class="tk-toggle">${togBar('soal')}</div>
-    <div class="tk-body">${part('k', '★ KATA KUNCI', '｜キーワード', t.kata_kunci, t.kata_kunci_id)}${part('r', '❶ RUMUS CEPAT', '｜答《こた》えを｜出《だ》す｜近道《ちかみち》', t.rumus_cepat, t.rumus_cepat_id)}${part('j', '◆ JEMBATAN INGATAN', '｜覚《おぼ》え｜方《かた》', t.jembatan, t.jembatan_id)}${part('a', '! AWAS JEBAKAN', '｜注意《ちゅうい》', t.jebakan, t.jebakan_id)}${kosa}</div>
-    <div class="tk-foot"><span>#GoukakuPediaID</span>｜Teman Belajar Kamu｜<span class="tk-red">${furi('｜合格《ごうかく》まで｜一緒《いっしょ》に！')}</span></div>
-  </section>`;
+    <div class="tk-body" ${tutup ? 'hidden' : ''}>${part('k', '★ KATA KUNCI', '｜キーワード', t.kata_kunci, t.kata_kunci_id)}${part('r', '❶ RUMUS CEPAT', '｜答《こた》えを｜出《だ》す｜近道《ちかみち》', t.rumus_cepat, t.rumus_cepat_id)}${part('j', '◆ JEMBATAN INGATAN', '｜覚《おぼ》え｜方《かた》', t.jembatan, t.jembatan_id)}${part('a', '! AWAS JEBAKAN', '｜注意《ちゅうい》', t.jebakan, t.jebakan_id)}</div>
+    <div class="tk-foot" ${tutup ? 'hidden' : ''}><span>#GoukakuPediaID</span>｜Teman Belajar Kamu｜<span class="tk-red">${furi('｜合格《ごうかく》まで｜一緒《いっしょ》に！')}</span></div>
+  </section>${kosa}`;
 }
 ACT.terjemah = () => {
   if (S.route === 'coba') { S.coba.terjemah = !S.coba.terjemah; render(false); return; }
@@ -1455,7 +1419,7 @@ async function ambilSoal(paketId, mode, silent, sesi = '') {
   const key = 'gp_soal_' + paketId + '_' + mode + (sesi ? '_' + sesi : '');
   if (SOAL_MEM[key]) return SOAL_MEM[key];
   const c = LS.get(key);
-  if (c && Date.now() - c.t < 10 * 60000) { SOAL_MEM[key] = c.d; return c.d; }
+  if (c && Date.now() - c.t < 6 * 3600000) { SOAL_MEM[key] = c.d; return c.d; }
   const d = await API.call('m.soal.ambil', { paket_id: paketId, mode, sesi }, { silent });
   SOAL_MEM[key] = d; if (mode === 'latihan') LS.set(key, { t: Date.now(), d });
   return d;
@@ -1507,15 +1471,13 @@ R['m/kuis'] = () => {
   const sudah = review || (!ujian && Q.cek[q.id]);
   const terj = tgGet('soal').terj;
   const dijawab = Object.keys(Q.jawab).length;
-  const noSoal = (s, i) => s.nomor || (i + 1);
-  const nav = `<div class="qnav">${Q.soal.map((s, i) => { const j = Q.jawab[s.id]; let c = ''; if (review || (!ujian && Q.cek[s.id])) c = j === undefined ? '' : kunciBenar(j, s.kunci) ? 'ok' : 'bad'; else if (j !== undefined) c = 'ans'; const no = noSoal(s, i); return `<button class="${c} ${i === Q.idx ? 'cur' : ''} ${Q.ragu[s.id] ? 'ragu' : ''}" data-act="keSoal" data-i="${i}" aria-label="Soal ${no}">${no}</button>`; }).join('')}</div>`;
-  const navAwal = n ? noSoal(Q.soal[0], 0) : 1, navAkhir = n ? noSoal(Q.soal[n - 1], n - 1) : n;
+  const nav = `<div class="qnav">${Q.soal.map((s, i) => { const j = Q.jawab[s.id]; let c = ''; if (review || (!ujian && Q.cek[s.id])) c = j === undefined ? '' : kunciBenar(j, s.kunci) ? 'ok' : 'bad'; else if (j !== undefined) c = 'ans'; return `<button class="${c} ${i === Q.idx ? 'cur' : ''} ${Q.ragu[s.id] ? 'ragu' : ''}" data-act="keSoal" data-i="${i}" aria-label="Soal ${i + 1}">${i + 1}</button>`; }).join('')}</div>`;
   const top = `<div class="q-top"><div class="card row-b wrap" style="padding:10px 14px"><div class="row wrap gap2"><span class="chip jp">${esc(Q.jenis)}</span><b class="small">Soal ${Q.idx + 1} dari ${n}</b>${ujian ? `<span class="tiny muted">${dijawab} dijawab</span>` : ''}</div>
     <div class="row gap2">${ujian ? `<button class="btn btn-light btn-sm" data-act="ragu">${ic('flag', Q.ragu[q.id] ? 'fill' : '')} <span style="color:${Q.ragu[q.id] ? 'var(--c-amber)' : 'inherit'}">Ragu-ragu</span></button><span class="timer" id="qTimer" aria-live="off">${ic('timer')}<span>--:--</span></span>` : review ? '<span class="chip pale">Mode pembahasan</span>' : `<span class="chip ok">${ic('bolt')} Pembahasan langsung</span>`}</div></div></div>`;
   const side = `<div class="col gap3">${sudah ? trikHTML(q) || '<div class="card small muted">TRIK JITU untuk soal ini belum tersedia.</div>' : ''}
-    <div class="card col gap3 ${sudah ? 'only-d' : ''}"><div class="row-b"><b class="small">Navigasi Cepat (${navAwal}–${navAkhir})</b>${ujian ? '' : `<span class="tiny muted">${Object.keys(Q.cek).length}/${n} dibahas</span>`}</div>${nav}
+    <div class="card col gap3 ${sudah ? 'only-d' : ''}"><div class="row-b"><b class="small">Navigasi Cepat (1–${n})</b>${ujian ? '' : `<span class="tiny muted">${Object.keys(Q.cek).length}/${n} dibahas</span>`}</div>${nav}
       ${review ? '' : `<button class="btn ${ujian ? 'btn-red' : 'btn-primary'} btn-block" data-act="selesaiKuis">${ic('flag')} ${ujian ? 'Selesai & Kumpulkan' : 'Selesai Latihan'}</button>`}</div></div>`;
-  return `<div class="${tgCls('soal')}">${togBar('soal')}${top}<div class="qwrap"><div class="col gap3">${soalHTML(q, { pilih: Q.jawab[q.id], tampilKunci: sudah, terjemah: terj, nomor: Q.idx + 1 })}</div>${side}</div>
+  return `<div class="${tgCls('soal')}">${togBar('soal')}${top}<div class="qwrap"><div class="col gap3">${soalHTML(q, { pilih: Q.jawab[q.id], tampilKunci: sudah, terjemah: terj, nomor: Q.idx + 1, navBantu: true })}</div>${side}</div>
     <div class="qbar"><button class="btn btn-light" data-act="qNav" data-d="-1" ${Q.idx === 0 ? 'disabled' : ''}>${ic('arrow_back')}<span class="only-d">Sebelumnya</span></button>
       <button class="btn btn-light only-m" data-act="daftarSoal">${ic('grid_view')} Daftar Soal</button>
       ${Q.idx < n - 1 ? `<button class="btn btn-primary" data-act="qNav" data-d="1"><span>Berikutnya</span>${ic('arrow_forward')}</button>` : review ? `<button class="btn btn-primary" data-act="back">Selesai ${ic('check')}</button>` : `<button class="btn ${ujian ? 'btn-red' : 'btn-primary'}" data-act="selesaiKuis">Selesai ${ic('flag')}</button>`}</div></div>`;
@@ -1686,7 +1648,7 @@ const MODS = {
       ...[1, 2, 3, 4, 5].map(i => [F('pilihan_' + i, 'Pilihan ' + i + ' (JP)', 'furi', { rows: 2 }), F('pilihan_' + i + '_id', 'Pilihan ' + i + ' (ID)')]).flat(),
       F('kunci', 'Kunci jawaban', 'sel', { opt: [1, 2, 3, 4, 5].map(x => [x, x]), req: 1 }), F('analisa', 'Analisa ○× (1 baris per pilihan: no|○/×|teks JP|teks ID)', 'textarea', { rows: 6 }),
       F('trik_kata_kunci', 'TRIK 1 · KATA KUNCI (JP)', 'textarea', { rows: 2 }), F('trik_kata_kunci_id', 'TRIK 1 · KATA KUNCI (ID)', 'textarea', { rows: 2 }), F('trik_rumus_cepat', 'TRIK 2 · RUMUS CEPAT (JP)', 'textarea', { rows: 2 }), F('trik_rumus_cepat_id', 'TRIK 2 · RUMUS CEPAT (ID)', 'textarea', { rows: 2 }), F('trik_jembatan_ingatan', 'TRIK 3 · JEMBATAN INGATAN (JP)', 'textarea', { rows: 2 }), F('trik_jembatan_ingatan_id', 'TRIK 3 · JEMBATAN INGATAN (ID)', 'textarea', { rows: 2 }), F('trik_awas_jebakan', 'TRIK 4 · AWAS JEBAKAN (JP)', 'textarea', { rows: 2 }), F('trik_awas_jebakan_id', 'TRIK 4 · AWAS JEBAKAN (ID)', 'textarea', { rows: 2 }),
-      F('kosakata', 'Kosakata penting (漢字（かな）=arti; …)', 'textarea', { rows: 2 }), F('sering_keluar', '★ Sering keluar ujian', YN), F('gratis', 'Soal gratis (Coba Gratis)', YN), F('status', 'Status', 'sel', { opt: STATUS })] },
+      F('kosakata', 'Kosakata penting (漢字（かな）=arti; …)', 'textarea', { rows: 2 }), F('gratis', 'Soal gratis (Coba Gratis)', YN), F('status', 'Status', 'sel', { opt: STATUS })] },
   zoom: { sheet: 'KelasZoom', judul: 'Kelas Zoom', ico: 'videocam', cols: [['judul', 'Judul'], ['mulai', 'Mulai', fWaktu], ['rekaman_youtube_id', 'Rekaman', v => v ? '✓' : '–'], ['status', 'Status']],
     f: [F('judul', 'Judul', 'text', { req: 1 }), F('kamoku', '科目', 'kamoku'), F('pengajar', 'Pengajar'), F('mulai', 'Mulai', 'dt', { req: 1 }), F('durasi_menit', 'Durasi (menit)', 'num'), F('link_zoom', 'Link Zoom', 'text', { req: 1 }), F('meeting_id', 'Meeting ID'), F('passcode', 'Passcode'), F('paket_akses', 'Akses paket', 'akses'),
       F('rekaman_youtube_id', 'ID rekaman YouTube (unlisted)', 'text', { help: 'Bagian setelah watch?v=' }), F('materi_terkait_id', 'Materi terkait', 'materiSel'), F('status', 'Status', 'sel', { opt: [['akan_datang', 'Akan datang'], ['selesai', 'Selesai']] })] },
