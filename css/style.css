@@ -320,12 +320,14 @@ textarea.inp{min-height:96px;resize:vertical;line-height:1.5}
 .qbar{position:fixed;left:0;right:0;bottom:0;z-index:42;background:var(--c-surface);box-shadow:0 -4px 20px rgba(4,28,162,.08);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:space-between}
 @media(min-width:1024px){.qbar{left:calc(var(--side-w) + 40px);right:24px;bottom:16px;border-radius:var(--r)}}
 .qwrap{display:grid;gap:18px;padding-bottom:96px}
+#bagian-analisa,#bagian-trik{scroll-margin-top:calc(var(--top-h) + 110px)}
+.bagian-isi[hidden],.tk-body[hidden],.tk-foot[hidden]{display:none!important}
 /* Desktop: soal di kiri lebar, navigasi kompak di kanan atas, TRIK JITU lebar penuh di bawah analisa. HP tidak berubah. */
 @media(min-width:1100px){
 .qwrap{grid-template-columns:minmax(0,1fr) 220px;align-items:start}
 .qwrap>div:last-child{display:contents}
 .qwrap>div:first-child{grid-column:1;grid-row:1}
-.qwrap>div:last-child>.card.col{grid-column:2;grid-row:1;position:sticky;top:calc(var(--top-h) + 96px)}
+.qwrap>div:last-child>.card.col{grid-column:2;grid-row:1}
 .qwrap>div:last-child>.trik,.qwrap>div:last-child>.card:not(.col){grid-column:1/-1;grid-row:2}
 .qwrap>div:last-child>.trik.tk-box{max-height:none;overflow:visible}
 }
