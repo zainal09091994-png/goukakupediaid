@@ -1362,7 +1362,7 @@ const SESI_MENIT = { '午前': 105, '午後': 115 };
 R['m/soal'] = () => {
   const B = S.boot; S.ui.title = 'BANK SOAL DAN TRIK JITU';
   const grp = [['過去問', '過去問 · Ujian Resmi', 'history_edu', '第33〜38回 + pembahasan lengkap'], ['練習', '練習 · Latihan', 'psychology', 'Latihan buatan Goukaku Pedia ID'], ['模擬試験', '模擬試験 · Simulasi', 'timer', 'Bertimer seperti hari ujian']];
-  const kams = urutKamoku(B.kamoku), aktif = LS.get('gp_quiz');
+  const kams = urutKamoku(B.kamoku).concat(['総合問題']).filter((k, i, a) => a.indexOf(k) === i), aktif = LS.get('gp_quiz');
   return `<div class="${tgCls('soal')}"><div class="tabs"><button class="tab on">${ic('quiz')} BANK SOAL DAN TRIK JITU</button><button class="tab" data-go="m/riwayat">${ic('analytics')} Riwayat Nilai</button></div>
     ${aktif && !aktif.selesai ? `<div class="card row" style="border-left:4px solid var(--c-amber)">${ic('pending_actions')}<div class="f1"><b class="small">Lanjutkan: ${furi(aktif.label)}</b><div class="tiny muted">${Object.keys(aktif.jawab).length}/${aktif.soal.length} dijawab${aktif.mode === 'ujian' ? ' · timer tetap berjalan' : ''}</div></div><button class="btn btn-primary btn-sm" data-act="lanjutKuis">Lanjut</button></div>` : ''}
     ${togBar('soal')}
@@ -1447,14 +1447,36 @@ async function mulaiPaket(id, mode, sesi = '', menit = 0) {
     simpanKuis(); catatAktivitas(); go('m/kuis');
   } catch (e) { toast(e.message, 'err'); }
 }
+/* Soal lanjutan kasus (※事例は問題N) dalam latihan acak: tampilkan cerita kasusnya langsung */
+const polosF = s => String(s || '').replace(/｜([^《]+)《[^》]*》/g, '$1').replace(/《[^》]*》/g, '');
+async function lengkapiKasus(soal) {
+  const ref = q => { const m = polosF(q.soal_jp).match(/※事例は問題\s*(\d+)/); return m ? String(q.id).replace(/\d+$/, m[1].padStart(3, '0')) : ''; };
+  const ada = {}; soal.forEach(q => { ada[q.id] = q; });
+  const perlu = [...new Set(soal.map(ref).filter(id => id && !ada[id]))];
+  if (perlu.length) { try { (await API.call('m.soal.ids', { ids: perlu }) || []).forEach(q => { ada[q.id] = q; }); } catch (e) { /* tetap pakai rujukan */ } }
+  const potong = (arr, a, z) => { const x = arr.slice(a, z); while (x.length && !x[x.length - 1].trim()) x.pop(); return x.join('\n'); };
+  return soal.map(q => {
+    const r = ada[ref(q)]; if (!r) return q;
+    const jl = String(r.soal_jp || '').split('\n'), il = String(r.soal_id || '').split('\n');
+    const a = jl.findIndex(l => polosF(l).includes('【事例】'));
+    let z = -1; jl.forEach((l, i) => { if (polosF(l).trim().endsWith('選びなさい。')) z = i; });
+    if (a < 0 || z <= a) return q;
+    const b = il.findIndex(l => /Kasus\]|【事例】/.test(l));
+    let zi = il.length - 1; while (zi > 0 && !il[zi].trim()) zi--;
+    const kj = potong(jl, a, z), ki = b >= 0 && zi > b ? potong(il, b, zi) : '';
+    const sj = String(q.soal_jp).split('\n').map(l => /※事例は問題/.test(polosF(l)) ? kj : l).join('\n');
+    const si = ki ? String(q.soal_id || '').split('\n').map(l => /Lihat kasus/.test(l) ? ki : l).join('\n') : q.soal_id;
+    return Object.assign({}, q, { soal_jp: sj, soal_id: si });
+  });
+}
 ACT.lanjutKuis = () => { S.quiz = LS.get('gp_quiz'); go('m/kuis'); };
 ACT.acak = async () => {
   const kam = $('#selKam') ? $('#selKam').value : '';
-  try { const soal = await API.call('m.soal.acak', { kamoku: kam, n: 20 }); if (!soal.length) return toast('Belum ada soal untuk pilihan ini', 'warn'); mulaiLatihanBebas(soal, kam ? 'Latihan ' + kam : 'Acak 20 soal', 'acak'); } catch (e) { toast(e.message, 'err'); }
+  try { const soal = await lengkapiKasus(await API.call('m.soal.acak', { kamoku: kam, n: 20 }) || []); if (!soal.length) return toast('Belum ada soal untuk pilihan ini', 'warn'); mulaiLatihanBebas(soal, kam ? 'Latihan ' + kam : 'Acak 20 soal', 'acak'); } catch (e) { toast(e.message, 'err'); }
 };
 ACT.ulangSalah = async () => {
   const ids = (S.boot.salah || []).slice(0, 60); if (!ids.length) return toast('Belum ada soal yang salah \uD83D\uDC4D');
-  try { const soal = await API.call('m.soal.ids', { ids }); if (!soal.length) return toast('Pembahasan soal ini belum dibuka.', 'warn'); mulaiLatihanBebas(soal, 'Ulangi soal yang salah', 'ulang_salah'); } catch (e) { toast(e.message, 'err'); }
+  try { const soal = await lengkapiKasus(await API.call('m.soal.ids', { ids }) || []); if (!soal.length) return toast('Pembahasan soal ini belum dibuka.', 'warn'); mulaiLatihanBebas(soal, 'Ulangi soal yang salah', 'ulang_salah'); } catch (e) { toast(e.message, 'err'); }
 };
 function mulaiLatihanBebas(soal, label, tag) {
   S.quiz = { paket_id: '', tag, label, jenis: 'latihan', mode: 'latihan', soal, idx: 0, jawab: {}, ragu: {}, cek: {}, terjemah: !!LS.get('gp_terjemah'), mulai: new Date().toISOString(), deadline: 0 };
