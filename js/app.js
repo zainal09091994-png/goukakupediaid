@@ -905,7 +905,7 @@ R['m/beranda'] = () => {
     <div class="card"><div class="ring" style="width:52px;height:52px;border-radius:50%;background:#FFDAD6;font-size:24px">\uD83D\uDD25</div><b class="mt1" style="color:var(--c-red)">${st} Hari</b><span class="tiny muted">Daily streak</span></div></div></section>`;
   const peng = pin.length ? `<section style="order:4" class="col gap2">${pin.map(p => `<div class="card row" style="border-left:4px solid var(--c-red);cursor:pointer" data-act="bukaPeng" data-id="${esc(p.id)}">${ic('campaign', 'fill')}<div class="f1"><b class="small">${esc(p.judul)}</b><div class="tiny muted trunc">${esc(p.isi)}</div></div>${ic('chevron_right')}</div>`).join('')}</section>` : '';
   const materiBelajar = B.materi.filter(m => m.kelompok !== 'ringkasan_trik' && m.kelompok !== 'semua_soal');
-  const kel = {}; materiBelajar.forEach(m => { (kel[m.kamoku] = kel[m.kamoku] || []).push(m); });
+  const kel = {}; materiBelajar.forEach(m => { const k0 = kamokuMateri(m)[0] || m.kamoku; (kel[k0] = kel[k0] || []).push(m); });
   const materi = `<section style="order:5"><div class="row-b mb2"><h3 class="sec-title">Materi Saya</h3><button class="link small" data-go="m/belajar" data-tab="materi">Semua (${materiBelajar.length})</button></div>
     <div class="grid g3">${Object.keys(kel).slice(0, 3).map((k, i) => { const l = kel[k], d = l.filter(m => m.selesai).length, p = pct(d, l.length); return `<div class="card hov col gap2"><div class="row-b"><span class="chip pale">科目 ${String(B.kamoku.indexOf(k) + 1).padStart(2, '0')}</span><span class="tiny muted">${l.length} materi</span></div>
       <b class="jp" style="font-size:17px">${furi(KANA[k] ? '｜' + k + '《' + KANA[k] + '》' : k)}</b><p class="tiny muted trunc">${esc(l[0].judul)}</p>
@@ -960,6 +960,77 @@ ACT.bukaPeng = el => { const p = S.boot.pengumuman.find(x => x.id === el.dataset
 const MAT_KAMOKU = ['人間の尊厳と自立', '介護の基本', '社会の理解', '人間関係とコミュニケーション', 'コミュニケーション技術', '生活支援技術', '介護過程', 'こころとからだのしくみ', '発達と老化の理解', '認知症の理解', '障害の理解', '医療的ケア'];
 const KELOMPOK_MATERI = { terjemahan: 'MATERI TERJEMAHAN DENGAN BAHASA BAYI', ilustrasi: 'BELAJAR DENGAN ILUSTRASI BERGAMBAR', ringkasan_trik: 'RINGKASAN TRIK JITU', semua_soal: 'SEMUA SOAL' };
 /* Urutan 科目: 12 科目 utama dulu, lalu 科目 lain (mis. 総合問題) di belakang */
+/* 単元 buku (1–63): [領域, 節, nama 単元, arti Indonesia, nomor 科目 terkait (urutan KAMOKU_RESMI)] — dari 科目別の単元対応表 */
+const KAMOKU_RESMI = ['人間の尊厳と自立', '介護の基本', '社会の理解', '人間関係とコミュニケーション', 'コミュニケーション技術', '生活支援技術', 'こころとからだのしくみ', '発達と老化の理解', '認知症の理解', '障害の理解', '医療的ケア', '介護過程'];
+const PART_KAMOKU = { A: KAMOKU_RESMI.slice(0, 6), B: KAMOKU_RESMI.slice(6, 11), C: ['介護過程', '総合問題'] };
+const RYOIKI_ID = { '人間と社会': 'Manusia dan masyarakat', 'こころとからだのしくみ': 'Mekanisme jiwa dan tubuh', '医療的ケア': 'Perawatan medis', '介護': 'Perawatan' };
+const TANGEN = [null,
+  ['人間と社会', '社会のしくみ', '個人・家族', 'Individu dan keluarga', [3,4,8]],
+  ['人間と社会', '社会のしくみ', '地域社会・行政組織', 'Masyarakat lokal dan organisasi pemerintahan', [2,3,10]],
+  ['人間と社会', '人権と権利擁護', '人間の尊厳と人権', 'Martabat manusia dan hak asasi', [1,2,3,6,10]],
+  ['人間と社会', '人権と権利擁護', '権利擁護', 'Perlindungan hak', [1,2,3,9,10]],
+  ['人間と社会', '人権と権利擁護', '虐待', 'Kekerasan', [1,2,3,10]],
+  ['人間と社会', '社会保障制度', '社会保障制度の概要', 'Gambaran sistem jaminan sosial', [2,3]],
+  ['人間と社会', '社会保障制度', '医療保険', 'Asuransi kesehatan', [3,7,8,10]],
+  ['人間と社会', '社会保障制度', '年金保険', 'Asuransi pensiun', [2,3]],
+  ['人間と社会', '社会保障制度', '労働関連', 'Ketenagakerjaan', [2,3]],
+  ['人間と社会', '社会保障制度', '介護保険', 'Asuransi perawatan', [2,3,8,9]],
+  ['人間と社会', '社会保障制度', '社会福祉法関連', 'Undang-undang kesejahteraan sosial', [3]],
+  ['人間と社会', '社会保障制度', '生活保護・社会手当', 'Bantuan hidup dan tunjangan sosial', [3]],
+  ['人間と社会', '社会保障制度', '高齢者福祉', 'Kesejahteraan lansia', [2,3]],
+  ['人間と社会', '社会保障制度', '障害者福祉', 'Kesejahteraan penyandang disabilitas', [1,2,3,6,10]],
+  ['人間と社会', '社会保障制度', '障害者総合支援法', 'UU Dukungan Menyeluruh Penyandang Disabilitas', [2,3,10]],
+  ['こころとからだのしくみ', 'こころのしくみ', 'こころの発達・人格', 'Perkembangan jiwa dan kepribadian', [7,8,10]],
+  ['こころとからだのしくみ', 'こころのしくみ', '記憶・知能・学習', 'Ingatan, kecerdasan, dan belajar', [7,8,9]],
+  ['こころとからだのしくみ', 'こころのしくみ', '障害受容・適応機制', 'Penerimaan disabilitas dan mekanisme penyesuaian', [7,8,9,10]],
+  ['こころとからだのしくみ', 'こころのしくみ', '欲求・動機', 'Kebutuhan dan motivasi', [7,8]],
+  ['こころとからだのしくみ', 'からだのしくみ', '人体の構造と機能', 'Struktur dan fungsi tubuh', [7,9,11]],
+  ['こころとからだのしくみ', 'からだのしくみ', '身体の成長と発達', 'Pertumbuhan dan perkembangan tubuh', [7,8]],
+  ['こころとからだのしくみ', 'からだのしくみ', '加齢による身体機能の変化', 'Perubahan fungsi tubuh karena usia', [7,8]],
+  ['こころとからだのしくみ', '疾病や障害', '脳血管疾患', 'Penyakit pembuluh darah otak', [5,6,7,8,10]],
+  ['こころとからだのしくみ', '疾病や障害', '認知症', 'Demensia', [2,5,6,7,9]],
+  ['こころとからだのしくみ', '疾病や障害', '神経疾患', 'Penyakit saraf', [2,6,7,8,10]],
+  ['こころとからだのしくみ', '疾病や障害', '運動器疾患', 'Penyakit tulang, sendi, dan otot', [6,7,8]],
+  ['こころとからだのしくみ', '疾病や障害', '循環器疾患', 'Penyakit jantung dan pembuluh darah', [6,7,8,10]],
+  ['こころとからだのしくみ', '疾病や障害', '呼吸器疾患', 'Penyakit pernapasan', [2,6,7,8,10]],
+  ['こころとからだのしくみ', '疾病や障害', '消化器疾患', 'Penyakit pencernaan', [2,6,7,8,10]],
+  ['こころとからだのしくみ', '疾病や障害', '腎・泌尿器疾患', 'Penyakit ginjal dan saluran kemih', [6,7,8]],
+  ['こころとからだのしくみ', '疾病や障害', '内分泌・代謝疾患', 'Penyakit hormon dan metabolisme', [6,7,8]],
+  ['こころとからだのしくみ', '疾病や障害', '感覚器疾患', 'Penyakit pancaindra', [2,7,8,10]],
+  ['こころとからだのしくみ', '疾病や障害', '先天性疾患', 'Penyakit bawaan lahir', [10]],
+  ['こころとからだのしくみ', '疾病や障害', '感染症', 'Penyakit infeksi', [2,6,10]],
+  ['こころとからだのしくみ', '疾病や障害', '精神疾患', 'Gangguan jiwa', [3,5,7,8,9,10]],
+  ['こころとからだのしくみ', '疾病や障害', '発達障害', 'Gangguan perkembangan', [7,8,10]],
+  ['こころとからだのしくみ', '疾病や障害', 'リハビリテーション', 'Rehabilitasi', [2,7,8,10]],
+  ['こころとからだのしくみ', '疾病や障害', '廃用症候群・褥瘡', 'Sindrom kurang gerak dan luka tekan', [6,7,8,10]],
+  ['医療的ケア', '医療的ケア', '喀痰吸引', 'Penyedotan dahak', [8,11]],
+  ['医療的ケア', '医療的ケア', '経管栄養', 'Pemberian makan lewat selang', [8,11]],
+  ['医療的ケア', '医療的ケア', '在宅医療・緊急時の対応', 'Perawatan medis di rumah dan penanganan darurat', [2,6,7,8,11]],
+  ['介護', '介護の基本', '社会福祉士及び介護福祉士法', 'UU Pekerja Sosial dan 介護福祉士', [1,2,11]],
+  ['介護', '介護の基本', '介護の基本的視点', 'Sudut pandang dasar perawatan', [1,2,3,4,5,6]],
+  ['介護', '介護の基本', '国際生活機能分類（ICF）', 'Klasifikasi Fungsi Internasional (ICF)', [2,6,7,10,12]],
+  ['介護', '身体介護', '食事の介護', 'Bantuan makan', [2,6,7]],
+  ['介護', '身体介護', '口腔ケア', 'Perawatan mulut', [2,6,7]],
+  ['介護', '身体介護', '入浴・清潔保持の介護', 'Bantuan mandi dan menjaga kebersihan', [2,6,7]],
+  ['介護', '身体介護', '排泄の介護', 'Bantuan buang air', [2,6,7]],
+  ['介護', '身体介護', '着脱の介護', 'Bantuan berpakaian', [6,7]],
+  ['介護', '身体介護', '移動の介護', 'Bantuan berpindah dan berjalan', [6,7]],
+  ['介護', '身体介護', '福祉用具', 'Alat bantu kesejahteraan', [2,3,6,10]],
+  ['介護', '身体介護', '睡眠の介護', 'Bantuan tidur', [6,7,8]],
+  ['介護', '身体介護', '視覚・聴覚障害者の介護', 'Perawatan orang dengan gangguan penglihatan dan pendengaran', [3,5,6,10]],
+  ['介護', '身体介護', '終末期の介護', 'Perawatan menjelang akhir hayat', [2,6,7]],
+  ['介護', '生活援助', '家庭生活の経営', 'Pengelolaan kehidupan rumah tangga', [2,3,6]],
+  ['介護', '生活援助', '食生活', 'Pola makan', [6,7]],
+  ['介護', '生活援助', '被服・洗濯', 'Pakaian dan mencuci', [6]],
+  ['介護', '生活援助', '住生活', 'Tempat tinggal', [2,6]],
+  ['介護', '相談援助', 'コミュニケーション', 'Komunikasi', [4,5,6]],
+  ['介護', '相談援助', 'チームマネジメント', 'Manajemen tim', [2,4]],
+  ['介護', '相談援助', 'ケアマネジメントと介護過程', 'Manajemen perawatan dan proses perawatan', [2,3,12]],
+  ['介護', '相談援助', 'チームアプローチと専門職', 'Pendekatan tim dan tenaga profesional', [2,3,4,6,8,10,12]],
+  ['介護', '相談援助', '記録', 'Pencatatan', [2,5,12]]
+];
+const noTangen = m => { const x = String((m && m.judul) || '').replace(/《[^》]*》/g, '').match(/^\s*単元\s*(\d{1,2})/); const n = x ? +x[1] : 0; return TANGEN[n] ? n : 0; };
+function kamokuMateri(m) { const a = String(m.kamoku || '').split(/[,、，]/).map(s => s.trim()).filter(Boolean), n = noTangen(m); if (n) TANGEN[n][4].forEach(i => a.push(KAMOKU_RESMI[i - 1])); return a.filter((k, i) => a.indexOf(k) === i).sort((x, y) => (KAMOKU_RESMI.indexOf(x) + 99) % 99 - (KAMOKU_RESMI.indexOf(y) + 99) % 99); }
 function urutKamoku(data) { const ex = [...new Set(data.map(x => x.kamoku))].filter(k => k && MAT_KAMOKU.indexOf(k) < 0); return MAT_KAMOKU.concat(ex); }
 const kanaHead = k => furi(KANA[k] ? '｜' + k + '《' + KANA[k] + '》' : k);
 /* Pengaturan tampilan per layar: terjemahan & furigana (tersimpan di perangkat) */
@@ -998,7 +1069,8 @@ R['m/belajar'] = p => {
   const kams = urutKamoku(B.kosakata);
   return head + `<div class="${tgCls('kosa')}">${togBar('kosa')}<div class="card mt3"><div class="row-b"><div><h3>Status Penguasaan</h3><p class="small muted">Kata "belum hafal" akan muncul lebih sering di kartu hafalan.</p></div>${ring(pct(hafal, semua.length), 56, 5, `<span style="font-size:12px">${pct(hafal, semua.length)}%</span>`)}</div>
     <div class="grid g3 mt3" style="grid-template-columns:repeat(3,1fr);gap:8px"><div class="center" style="background:var(--c-s1);border-radius:10px;padding:8px"><div class="tiny" style="color:var(--c-red);font-weight:700">★ Penting</div><b>${pent}</b></div><div class="center" style="background:var(--c-s1);border-radius:10px;padding:8px"><div class="tiny" style="color:var(--c-bad);font-weight:700">↺ Belum</div><b>${belum}</b></div><div class="center" style="background:var(--c-s1);border-radius:10px;padding:8px"><div class="tiny" style="color:var(--c-ok);font-weight:700">✓ Hafal</div><b>${hafal}</b></div></div>
-    <button class="btn btn-primary btn-block mt3" data-act="modeHafalan">${ic('style')} Mulai Flash Card</button></div>
+    <button class="btn btn-primary btn-block mt3" data-act="modeHafalan">${ic('style')} Mulai Flash Card${kam ? ' · ' + esc(kam) : ' · semua kata'}</button></div>
+    ${dekKosaHTML(kam)}
     <div class="row gap2 wrap mt3"><div class="search f1" style="min-width:220px">${ic('search')}<input class="inp" id="qKosa" placeholder="Cari kanji, bacaan, atau arti…" value="${esc(S.ui.qKosa || '')}" aria-label="Cari kosakata"></div>
       <select class="inp" style="max-width:260px;border-radius:999px" data-act="" id="kamKosa" aria-label="Filter 科目"><option value="">Semua 科目</option>${kams.map(k => `<option value="${esc(k)}" ${k === kam ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
     <div class="col gap2 mt3" id="listKosa">${kosaGrup(daftar, kam)}</div></div>`;
@@ -1012,15 +1084,61 @@ function matKartu(m) {
       <div class="f1"><b style="display:block">${furi(m.judul)}</b><span class="tiny muted">${m.tipe === 'gambar' ? m.jumlah_gambar + ' gambar' : m.tipe === 'teks' ? 'Teks' : 'PDF · baca online'}</span></div>
       ${m.selesai ? `<span class="chip ok">${ic('check')} Selesai</span>` : ic('chevron_right')}</div>`;
 }
+function matKartuTangen(m, kamPilih) {
+  const n = noTangen(m), t = TANGEN[n], ks = kamokuMateri(m);
+  return `<div class="card hov tap list-card" data-act="bukaMateri" data-id="${esc(m.id)}" role="button" tabindex="0" style="align-items:flex-start">
+      <div class="kbox ${m.selesai ? '' : 'navy'}" style="font-family:var(--f-head)">${m.selesai ? ic('check') : n}</div>
+      <div class="f1" style="min-width:0"><b class="jp" style="display:block;line-height:2">${furi(m.judul)}</b><span class="tiny muted">${esc(t[3])} · ${m.tipe === 'gambar' ? m.jumlah_gambar + ' gambar' : m.tipe === 'teks' ? 'Teks' : 'PDF'}</span>
+      <div class="row wrap mt1" style="gap:4px">${ks.map(k => `<span class="chip ${k === kamPilih ? 'navy' : 'pale'} jp">${esc(k)}</span>`).join('')}</div></div>
+      ${m.selesai ? `<span class="chip ok">${ic('check')} Selesai</span>` : ic('chevron_right')}</div>`;
+}
+function matKartuGaleri(m, kamPilih) {
+  const n = noTangen(m), t = TANGEN[n], ks = kamokuMateri(m);
+  return `<div class="card hov tap col gap2" data-act="bukaMateri" data-id="${esc(m.id)}" role="button" tabindex="0" style="padding:12px">
+      <div style="position:relative;aspect-ratio:16/10;border-radius:12px;background:${m.selesai ? '#DCFCE7' : 'var(--c-pale)'};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:${m.selesai ? '#15803D' : 'var(--c-primary)'}">
+        <span style="font-family:var(--f-head);font-size:13px;font-weight:700;opacity:.8">単元</span><span style="font-family:var(--f-head);font-size:40px;font-weight:800;line-height:1">${n}</span>${ic(m.selesai ? 'check_circle' : 'photo_library')}
+        <span class="chip ${m.selesai ? 'ok' : 'navy'}" style="position:absolute;top:8px;right:8px">${m.selesai ? 'Selesai' : (m.jumlah_gambar || 0) + ' gambar'}</span></div>
+      <b class="jp" style="line-height:2">${furi(m.judul)}</b><span class="tiny muted" style="margin-top:-6px">${esc(t[3])}</span>
+      <div class="row wrap" style="gap:4px">${ks.map(k => `<span class="chip ${k === kamPilih ? 'navy' : 'pale'} jp">${esc(k)}</span>`).join('')}</div></div>`;
+}
 function matGrupHTML(kel, kosongLbl) {
-  const list = S.boot.materi.filter(m => m.kelompok === kel);
-  if (!list.length) return `<div class="card empty">${ic('folder_open')}<p>${kosongLbl}</p></div>`;
-  return urutKamoku(list).map(k => { const items = list.filter(m => m.kamoku === k); return `<div class="mat-grup mb4"><h3 class="jp mb2">${kanaHead(k)}</h3>${items.length ? `<div class="grid g3">${items.map(matKartu).join('')}</div>` : '<p class="tiny muted">Belum ada materi untuk 科目 ini.</p>'}</div>`; }).join('');
+  const semua = S.boot.materi.filter(m => m.kelompok === kel);
+  if (!semua.length) return `<div class="card empty">${ic('folder_open')}<p>${kosongLbl}</p></div>`;
+  const part = S.ui.matPart || '', kam = S.ui.matKam || '';
+  const cocok = m => { const ks = kamokuMateri(m); return (!kam || ks.includes(kam)) && (!part || ks.some(k => PART_KAMOKU[part].includes(k))); };
+  const list = semua.filter(cocok), unit = list.filter(noTangen).sort((a, b) => noTangen(a) - noTangen(b) || num(a.urutan) - num(b.urutan)), lain = list.filter(m => !noTangen(m));
+  const kamAda = KAMOKU_RESMI.filter(k => semua.some(m => kamokuMateri(m).includes(k)));
+  const bar = `<div class="card col gap2 mb3"><div class="row wrap gap2" style="align-items:center"><div class="seg">${[['', 'Semua'], ['A', 'Aパート'], ['B', 'Bパート'], ['C', 'Cパート']].map(t => `<button class="${part === t[0] ? 'on' : ''}" data-act="matPart" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
+    <select class="inp jp" id="matKam" style="max-width:260px;border-radius:999px;margin-left:auto" aria-label="Filter 科目"><option value="">Semua 科目</option>${kamAda.map(k => `<option value="${esc(k)}" ${k === kam ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
+    <span class="tiny muted">${list.length} dari ${semua.length} materi${part ? ' · ' + part + 'パート' : ''}${kam ? ' · terkait ' + esc(kam) : ''}. Label 科目 menunjukkan 科目 ujian yang memakai materi ini.</span></div>`;
+  let html = '', r0 = '', s0 = '';
+  unit.forEach(m => { const t = TANGEN[noTangen(m)];
+    if (t[0] !== r0) { if (r0) html += '</div>'; html += `<div class="mat-grup mb4"><h3 class="jp mb1">${esc(t[0])}</h3><p class="tiny muted mb2">${esc(RYOIKI_ID[t[0]] || '')}</p>`; r0 = t[0]; s0 = ''; }
+    if (t[1] !== s0) { if (s0) html += '</div>'; html += `<div class="sec-title small jp mt2 mb2">${esc(t[1])}</div><div class="grid ${kel === 'ilustrasi' ? 'g3' : 'g2'} mb2">`; s0 = t[1]; }
+    html += kel === 'ilustrasi' ? matKartuGaleri(m, kam) : matKartuTangen(m, kam); });
+  if (unit.length) html += '</div></div>';
+  if (lain.length) html += `<div class="mat-grup mb4"><h3 class="mb2">Materi lainnya</h3>` + KAMOKU_RESMI.concat(['総合問題']).map(k => { const it = lain.filter(m => kamokuMateri(m)[0] === k); return it.length ? `<h4 class="jp mb2 mt2">${kanaHead(k)}</h4><div class="grid g3">${it.map(matKartu).join('')}</div>` : ''; }).join('') + `${lain.filter(m => !kamokuMateri(m).length).length ? `<div class="grid g3 mt2">${lain.filter(m => !kamokuMateri(m).length).map(matKartu).join('')}</div>` : ''}</div>`;
+  return bar + (html || '<div class="card empty">Tidak ada materi untuk pilihan ini.</div>');
+}
+ACT.matPart = el => { S.ui.matPart = el.dataset.v || ''; render(false); };
+const tgKosa = k => { const n = num(k.tangen); return TANGEN[n] ? n : 0; };
+const cocokKosa = f => k => (!f.tg || tgKosa(k) === +f.tg) && (!f.pen || k.penting) && (!f.kam || k.kamoku === f.kam || (tgKosa(k) && TANGEN[tgKosa(k)][4].some(i => KAMOKU_RESMI[i - 1] === f.kam)));
+function dekKosaHTML(kam) {
+  const B = S.boot, stt = B.kosakata_status, kartu = [];
+  const dek = (judul, sub, list, data) => { const h = list.filter(k => stt[k.id] === 'hafal').length, b = list.filter(k => stt[k.id] === 'belum').length, p = pct(h, list.length);
+    return `<div class="card hov tap col gap1" data-act="modeHafalan" ${data} role="button" tabindex="0"><b class="jp" style="line-height:1.9">${judul}</b><span class="tiny muted">${esc(sub)} · ${list.length} kata</span>
+      <span class="tiny" style="font-weight:700;color:${h ? '#15803D' : 'var(--c-muted)'}">${h || b ? `${h} hafal · ${b} belum` : 'Belum dimulai'}</span><div class="bar"><i style="width:${p}%"></i></div></div>`; };
+  const pen = B.kosakata.filter(k => k.penting && (!kam || cocokKosa({ kam })(k)));
+  if (pen.length) kartu.push(dek(`<span style="color:var(--c-red)">★ Kata prioritas</span>`, kam || 'Semua 単元', pen, `data-pen="1" data-kam="${esc(kam)}"`));
+  const per = {}; B.kosakata.forEach(k => { const n = tgKosa(k); if (n && (!kam || cocokKosa({ kam })(k))) (per[n] = per[n] || []).push(k); });
+  Object.keys(per).sort((a, b) => a - b).forEach(n => kartu.push(dek(`単元${n} ${esc(TANGEN[n][2])}`, TANGEN[n][3], per[n], `data-tg="${n}"`)));
+  if (!kartu.length) return '';
+  return `<div class="row-b mt3 mb2"><h3 class="sec-title">Pilih dek flash card</h3><span class="tiny muted">Per 単元 buku</span></div><div class="grid g3">${kartu.join('')}</div>`;
 }
 function kosaList(daftar) {
   const stt = S.boot.kosakata_status;
   return daftar.map(k => { const s = stt[k.id]; return `<div class="card list-card"><div class="kbox" style="border-radius:50%;${s === 'hafal' ? 'background:#DCFCE7;color:#15803D' : s === 'belum' ? 'background:#FFDAD6;color:var(--c-bad)' : ''}">${ic(s === 'hafal' ? 'done' : s === 'belum' ? 'replay' : 'fiber_new')}</div>
-    <div class="f1"><div class="row wrap"><span class="jp" style="font-size:19px;font-weight:700;line-height:2">${furi(k.jp)}</span>${k.penting ? '<span class="chip red">★ Prioritas</span>' : ''}</div><div class="small muted terj">${esc(k.arti)}</div>${k.cjp ? `<div class="tiny mt1 jp" style="line-height:2">${furi(k.cjp)}</div>` : ''}${k.cid ? `<div class="tiny muted terj">${esc(k.cid)}</div>` : ''}</div>
+    <div class="f1"><div class="row wrap"><span class="jp" style="font-size:19px;font-weight:700;line-height:2">${furi(k.jp)}</span>${k.penting ? '<span class="chip red">★ Prioritas</span>' : ''}${tgKosa(k) ? `<span class="chip pale">単元${tgKosa(k)}</span>` : ''}</div><div class="small muted terj">${esc(k.arti)}</div>${k.cjp ? `<div class="tiny mt1 jp" style="line-height:2">${furi(k.cjp)}</div>` : ''}${k.cid ? `<div class="tiny muted terj">${esc(k.cid)}</div>` : ''}</div>
     <div class="col gap1" style="align-items:flex-end"><button class="btn-ico sm" data-act="lapor" data-tipe="kosakata" data-id="${esc(k.id)}" aria-label="Laporkan">${ic('flag')}</button></div></div>`; }).join('') || '<div class="card empty">Tidak ada kata yang cocok.</div>';
 }
 /* Daftar kosakata: satu 科目 jika difilter, selain itu dikelompokkan 12 科目 */
@@ -1031,24 +1149,27 @@ function kosaGrup(daftar, kam) {
 AFTER['m/belajar'] = () => {
   const q = $('#qKosa'); if (q) q.addEventListener('input', debounce(() => { S.ui.qKosa = q.value; const B = S.boot, kam = S.ui.kamoku || '', s = q.value.toLowerCase(); $('#listKosa').innerHTML = kosaGrup(B.kosakata.filter(k => (!kam || k.kamoku === kam) && (!s || (plainJP(k.jp) + k.jp + k.arti + plainJP(k.cjp)).toLowerCase().indexOf(s) > -1)), kam); }, 200));
   const k = $('#kamKosa'); if (k) k.addEventListener('change', () => { S.ui.kamoku = k.value; render(false); });
+  const mk = $('#matKam'); if (mk) mk.addEventListener('change', () => { S.ui.matKam = mk.value; render(false); });
 };
 
 /* ---------- Flashcard (kartu hafalan) ---------- */
-ACT.modeHafalan = () => {
-  const B = S.boot, kam = S.ui.kamoku || '', stt = B.kosakata_status, deck = [];
-  B.kosakata.filter(k => !kam || k.kamoku === kam).forEach(k => { const s = stt[k.id]; const n = s === 'belum' ? 3 : s === 'hafal' ? 1 : 2; for (let i = 0; i < n; i++) deck.push(k.id); if (k.penting && s !== 'hafal') deck.push(k.id); });
+ACT.modeHafalan = el => {
+  const d = (el && el.dataset) || {}, B = S.boot, stt = B.kosakata_status, deck = [];
+  const f = { tg: d.tg || '', pen: d.pen || '', kam: d.tg ? '' : (d.kam !== undefined ? d.kam : S.ui.kamoku || '') };
+  const label = f.tg ? `単元${f.tg} ${TANGEN[f.tg][2]}` : f.pen ? '★ Kata prioritas' + (f.kam ? ' · ' + f.kam : '') : (f.kam || 'Semua 科目');
+  B.kosakata.filter(cocokKosa(f)).forEach(k => { const s = stt[k.id]; const n = s === 'belum' ? 3 : s === 'hafal' ? 1 : 2; for (let i = 0; i < n; i++) deck.push(k.id); if (k.penting && s !== 'hafal') deck.push(k.id); });
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   const uniq = []; deck.forEach(id => { if (uniq[uniq.length - 1] !== id) uniq.push(id); });
   if (!uniq.length) return toast('Belum ada kosakata', 'warn');
-  S.kartu = { deck: uniq, i: 0, flip: false, kam }; go('m/kartu');
+  S.kartu = { deck: uniq, i: 0, flip: false, f, label }; go('m/kartu');
 };
 R['m/kartu'] = () => {
   const B = S.boot, F = S.kartu; S.ui.title = 'Kartu Hafalan';
   if (!F) { setTimeout(() => go('m/belajar', { tab: 'kosakata' }, { replace: true }), 0); return ''; }
   const k = B.kosakata.find(x => x.id === F.deck[F.i]) || B.kosakata[0], s = B.kosakata_status[k.id];
-  const semua = B.kosakata.filter(x => !F.kam || x.kamoku === F.kam), hafal = semua.filter(x => B.kosakata_status[x.id] === 'hafal').length;
+  const semua = B.kosakata.filter(cocokKosa(F.f || { kam: F.kam })), hafal = semua.filter(x => B.kosakata_status[x.id] === 'hafal').length;
   return `<div style="max-width:620px;margin:0 auto;width:100%" class="col gap3 ${tgCls('kosa')}">${togBar('kosa')}
-    <div class="row-b"><span class="chip pale">${esc(F.kam || 'Semua 科目')}</span><span class="small muted">${F.i + 1} dari ${F.deck.length} kartu · ${hafal}/${semua.length} hafal</span></div>
+    <div class="row-b"><span class="chip pale jp">${esc(F.label || F.kam || 'Semua 科目')}</span><span class="small muted">${F.i + 1} dari ${F.deck.length} kartu · ${hafal}/${semua.length} hafal</span></div>
     <div class="bar"><i style="width:${pct(F.i + 1, F.deck.length)}%"></i></div>
     <div class="fc-wrap"><div class="fc ${F.flip ? 'flip' : ''}" id="fc" data-act="balik" role="button" aria-label="Balik kartu" tabindex="0">
       <div class="face front"><div class="row-b"><div class="row">${k.penting ? '<span class="chip red">★ Sering keluar ujian</span>' : ''}<span class="chip ghost">${s === 'hafal' ? 'Hafal ✓' : s === 'belum' ? 'Belum ↺' : 'Baru'}</span></div><button class="btn-ico sm" data-act="lapor" data-tipe="kosakata" data-id="${esc(k.id)}" aria-label="Laporkan">${ic('flag')}</button></div>
@@ -1663,8 +1784,8 @@ const MODS = {
     f: [F('kelompok', 'Tampil di (menu)', 'sel', { opt: KELOMPOK_OPT, req: 1, help: 'Pilih bagian member tempat file ini muncul' }), F('kamoku', '科目', 'kamoku', { help: 'Wajib untuk materi terjemahan & ilustrasi. Kosongkan untuk ringkasan trik / semua soal.' }), F('judul', 'Judul', 'furi', { req: 1 }), F('tipe', 'Tipe', 'sel', { opt: [['pdf', 'PDF'], ['gambar', 'Galeri gambar'], ['teks', 'Teks']], ubah: 1 }),
       F('file_id', 'File PDF (privat)', 'pdf', { show: r => (r.tipe || 'pdf') === 'pdf' }), F('daftar_gambar', 'Gambar galeri (privat)', 'imgs', { show: r => r.tipe === 'gambar' }), F('keterangan_gambar', 'Keterangan (1 baris per gambar)', 'textarea', { show: r => r.tipe === 'gambar' }),
       F('isi_teks', 'Isi teks', 'textarea', { show: r => r.tipe === 'teks' }), F('paket_akses', 'Akses paket', 'akses'), F('gratis', 'Gratis (tanpa paket)', YN), F('urutan', 'Urutan', 'num'), F('status', 'Status', 'sel', { opt: STATUS })] },
-  kosakata: { sheet: 'Kosakata', judul: 'Kosakata', ico: 'style', urut: true, imp: 1, filter: 'kamoku', cols: [['kata_jp', 'Kata', v => furi(v)], ['arti_id', 'Arti'], ['kamoku', '科目'], ['penting', '★']],
-    f: [F('kamoku', '科目', 'kamoku', { req: 1 }), F('kata_jp', 'Kata JP (format ｜漢字《かんじ》)', 'furi', { req: 1 }), F('arti_id', 'Arti Indonesia', 'text', { req: 1 }), F('contoh_jp', 'Contoh kalimat JP', 'furi'), F('contoh_id', 'Arti contoh'), F('gambar_url', 'Gambar (opsional)', 'img', { folder: 'publik' }), F('penting', '★ Penting', YN), F('urutan', 'Urutan', 'num'), F('status', 'Status', 'sel', { opt: STATUS })] },
+  kosakata: { sheet: 'Kosakata', judul: 'Kosakata', ico: 'style', urut: true, imp: 1, filter: 'kamoku', cols: [['kata_jp', 'Kata', v => furi(v)], ['arti_id', 'Arti'], ['kamoku', '科目'], ['tangen', '単元'], ['penting', '★']],
+    f: [F('kamoku', '科目', 'kamoku', { req: 1 }), F('tangen', '単元 (nomor 1–63, untuk dek flash card)', 'num'), F('kata_jp', 'Kata JP (format ｜漢字《かんじ》)', 'furi', { req: 1 }), F('arti_id', 'Arti Indonesia', 'text', { req: 1 }), F('contoh_jp', 'Contoh kalimat JP', 'furi'), F('contoh_id', 'Arti contoh'), F('gambar_url', 'Gambar (opsional)', 'img', { folder: 'publik' }), F('penting', '★ Penting', YN), F('urutan', 'Urutan', 'num'), F('status', 'Status', 'sel', { opt: STATUS })] },
   paketsoal: { sheet: 'PaketSoal', judul: 'Paket Soal (13)', ico: 'quiz', urut: true, cols: [['nama', 'Nama', v => furi(v)], ['jenis', 'Jenis'], ['mode', 'Mode'], ['durasi_menit', 'Menit'], ['status', 'Status']],
     f: [F('nama', 'Nama', 'furi', { req: 1 }), F('jenis', 'Jenis', 'sel', { opt: [['過去問', '過去問'], ['練習', '練習'], ['模擬試験', '模擬試験']] }), F('ujian_ke', 'Ujian ke- (過去問)', 'num'), F('deskripsi', 'Deskripsi', 'textarea'), F('jumlah_soal', 'Jumlah soal', 'num'),
       F('mode', 'Mode', 'sel', { opt: [['latihan', 'Latihan'], ['ujian_bertimer', 'Ujian bertimer']] }), F('durasi_menit', 'Durasi (menit)', 'num'), F('paket_akses', 'Akses paket', 'akses'), F('buka', 'Buka (opsional)', 'dt'), F('tutup', 'Tutup (opsional)', 'dt'),
