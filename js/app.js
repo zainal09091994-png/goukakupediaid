@@ -1200,7 +1200,7 @@ ACT.hafal = el => {
 
 /* ---------- Viewer materi PDF / galeri gambar (privat, watermark, tanpa unduh) ---------- */
 const FILES = {}; // cache memori base64 (tidak disimpan ke disk)
-function wm() { const p = S.boot && S.boot.profil, t = esc((p ? p.nama + ' · ' + p.email : 'Goukaku Pedia ID')); return `<div class="wm">${Array(18).fill(`<span>${t}</span>`).join('')}</div>`; }
+function wm() { return ''; } // watermark nama/email siswa dimatikan atas permintaan pemilik (4 Des 2026)
 ACT.bukaMateri = async el => {
   const m = S.boot.materi.find(x => x.id === el.dataset.id); if (!m) return toast('Materi tidak ditemukan', 'warn');
   catatAktivitas();
@@ -1282,23 +1282,58 @@ async function pdfView(m) {
   const body = $('#vBody'); if (!body) return;
   body.onclick = e => { const el = e.target.closest('.hl-r'); if (el) hlHapus_(el); };
   $('#vInfo').textContent = pdf.numPages + ' halaman · blok teks untuk stabilo';
-  body.innerHTML = `<div class="viewer-pages">${Array.from({ length: pdf.numPages }, (_, i) => `<div class="pg" data-p="${i + 1}"><div class="sk" style="width:min(820px,100%);aspect-ratio:.707;opacity:.15"></div></div>`).join('')}</div>`;
-  const w = Math.min(body.clientWidth - 16, 900), dpr = Math.min(2, window.devicePixelRatio || 1);
+  // Zoom tajam: halaman digambar ulang pada resolusi zoom (bukan diperbesar dari gambar kecil, jadi tidak buram)
+  const ZOOM = [1, 1.5, 2, 2.5, 3];
+  let zi = Math.max(0, ZOOM.indexOf(num(LS.get('gp_pdf_zoom', 1)))), aspek = .707;
+  const top = $('#viewer .viewer-top');
+  if (top && !$('#vZoom')) top.querySelector('.f1').insertAdjacentHTML('afterend', `<div id="vZoom" style="display:flex;align-items:center;gap:2px;background:rgba(255,255,255,.12);border-radius:999px;padding:2px">
+    <button class="btn-ico" data-z="-1" aria-label="Perkecil" style="color:#fff;font-size:22px;font-weight:800;width:36px;height:36px">−</button>
+    <b id="vZoomL" style="min-width:44px;text-align:center;font-size:13px">100%</b>
+    <button class="btn-ico" data-z="1" aria-label="Perbesar" style="color:#fff;font-size:22px;font-weight:800;width:36px;height:36px">+</button></div>`);
+  const wrap = () => body.querySelector('.viewer-pages');
+  try { const v1 = (await pdf.getPage(1)).getViewport({ scale: 1 }); aspek = v1.width / v1.height; } catch (e) { }
+  body.innerHTML = `<div class="viewer-pages">${Array.from({ length: pdf.numPages }, (_, i) => `<div class="pg" data-p="${i + 1}"></div>`).join('')}</div>`;
+  const tampil = new Map(); // halaman yang sedang digambar (dibatasi agar memori HP aman)
+  let w = 0, gen = 0;
+  const kosongkan = pg => { pg.innerHTML = ''; pg.dataset.done = ''; pg.style.width = w + 'px'; pg.style.height = Math.round(w / aspek) + 'px'; tampil.delete(pg); };
   const io = new IntersectionObserver(async ents => {
     for (const en of ents) {
-      if (!en.isIntersecting || en.target.dataset.done) continue; en.target.dataset.done = 1; io.unobserve(en.target);
-      const pg = en.target, page = await pdf.getPage(num(pg.dataset.p)), vp0 = page.getViewport({ scale: 1 }), sc = w / vp0.width, vp = page.getViewport({ scale: sc * dpr });
-      const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; cv.style.width = (vp.width / dpr) + 'px'; cv.style.height = (vp.height / dpr) + 'px';
+      const pg = en.target;
+      if (!en.isIntersecting || pg.dataset.done) continue;
+      pg.dataset.done = 1; const g = gen;
+      const page = await pdf.getPage(num(pg.dataset.p)), vp0 = page.getViewport({ scale: 1 });
+      aspek = vp0.width / vp0.height;
+      const sc = w / vp0.width, dpr = Math.min(3, window.devicePixelRatio || 1), px = Math.min(sc * dpr, 3000 / vp0.width), vp = page.getViewport({ scale: px });
+      const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+      cv.style.width = w + 'px'; cv.style.height = Math.round(w * vp0.height / vp0.width) + 'px'; cv.style.maxWidth = 'none';
       await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-      const tl = document.createElement('div'); tl.className = 'textLayer';
+      if (g !== gen || !pg.isConnected) continue;
+      const tl = document.createElement('div'); tl.className = 'textLayer'; tl.style.setProperty('--scale-factor', sc);
       pg.innerHTML = ''; pg.style.width = cv.style.width; pg.style.height = cv.style.height; pg.style.margin = '0 auto';
       pg.appendChild(cv); pg.appendChild(tl);
       lib.renderTextLayer({ textContent: await page.getTextContent(), container: tl, viewport: page.getViewport({ scale: sc }), textDivs: [] }).promise.catch(() => { });
       pg.insertAdjacentHTML('beforeend', wm());
       hlGambar_(pg, (LS.get('gp_hl_' + m.id, {}) || {})[pg.dataset.p]);
+      tampil.set(pg, num(pg.dataset.p));
+      const jauh = ZOOM[zi] > 1 ? 4 : 10, kini = num(pg.dataset.p); // lepas halaman yang jauh agar memori HP aman
+      [...tampil.entries()].filter(([, n]) => Math.abs(n - kini) > jauh).forEach(([p]) => { kosongkan(p); io.observe(p); });
     }
-  }, { root: body, rootMargin: '600px 0px' });
-  $$('.pg', body).forEach(p => io.observe(p));
+  }, { root: body, rootMargin: '600px 300px' });
+  const gambarUlang = () => {
+    const rasio = body.scrollHeight ? body.scrollTop / body.scrollHeight : 0, rasioX = body.scrollWidth ? body.scrollLeft / body.scrollWidth : 0;
+    gen++; const z = ZOOM[zi]; w = Math.round(Math.min(body.clientWidth - 16, 900) * z);
+    const L = $('#vZoomL'); if (L) L.textContent = Math.round(z * 100) + '%';
+    const vp = wrap(); if (vp) vp.style.alignItems = z > 1 ? 'flex-start' : 'center';
+    $$('.pg', body).forEach(pg => { io.unobserve(pg); kosongkan(pg); });
+    body.scrollTop = rasio * body.scrollHeight; body.scrollLeft = rasioX * body.scrollWidth;
+    $$('.pg', body).forEach(p => io.observe(p));
+  };
+  const zb = $('#vZoom');
+  if (zb) zb.onclick = e => { const b = e.target.closest('[data-z]'); if (!b) return; const n = Math.min(ZOOM.length - 1, Math.max(0, zi + num(b.dataset.z))); if (n === zi) return; zi = n; LS.set('gp_pdf_zoom', ZOOM[zi]); gambarUlang(); };
+  let lebar = body.clientWidth, tmr = 0;
+  const onRs = () => { clearTimeout(tmr); tmr = setTimeout(() => { if (!document.body.contains(body)) return window.removeEventListener('resize', onRs); if (Math.abs(body.clientWidth - lebar) > 40) { lebar = body.clientWidth; gambarUlang(); } }, 300); };
+  window.addEventListener('resize', onRs);
+  gambarUlang();
 }
 async function galeri(m) {
   const n = m.jumlah_gambar, body = $('#vBody'); if (!n) throw new Error('Galeri masih kosong.');
