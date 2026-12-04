@@ -1303,7 +1303,7 @@ async function pdfView(m) {
       pg.dataset.done = 1; const g = gen;
       const page = await pdf.getPage(num(pg.dataset.p)), vp0 = page.getViewport({ scale: 1 });
       aspek = vp0.width / vp0.height;
-      const sc = w / vp0.width, dpr = Math.min(3, window.devicePixelRatio || 1), px = Math.min(sc * dpr, 3000 / vp0.width), vp = page.getViewport({ scale: px });
+      const sc = w / vp0.width, dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1)), px = Math.min(sc * dpr, 3600 / vp0.width), vp = page.getViewport({ scale: px }); // minimal 2x: tetap tajam di layar laptop biasa
       const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
       cv.style.width = w + 'px'; cv.style.height = Math.round(w * vp0.height / vp0.width) + 'px'; cv.style.maxWidth = 'none';
       await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
