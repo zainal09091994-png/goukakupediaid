@@ -154,9 +154,13 @@ const API = {
       }
       return res.data;
     } catch (e) {
-      if (e.name === 'AbortError') e.message = 'Koneksi lambat. Coba lagi.';
-      else if (e instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(e.message)) { e.message = 'Tidak ada koneksi internet.'; e.offline = true; }
-      throw e;
+      // Jangan menimpa e.message: DOMException (AbortError) di Edge hanya punya getter dan melempar error baru.
+const abort = e.name === 'AbortError';
+const offline = !abort && (e instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(e.message));
+if (!abort && !offline) throw e;
+const baru = new Error(abort ? 'Koneksi lambat. Coba lagi.' : 'Tidak ada koneksi internet.');
+baru.name = e.name; baru.offline = offline;
+throw baru;
     } finally { if (!opt.silent) loading(false); }
   },
   async _fetch(req, timeout) {
