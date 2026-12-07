@@ -800,20 +800,28 @@ ACT.pasangApp = async () => {
 const MNAV = [['m/beranda', 'home', 'Beranda'], ['m/belajar', 'auto_stories', 'Belajar'], ['m/soal', 'assignment', 'Bank Soal'], ['m/zoom', 'videocam', 'Zoom'], ['m/riwayat', 'analytics', 'Riwayat'], ['m/profil', 'person', 'Profil']];
 const MNAV_ROOT = { 'm/kartu': 'm/belajar', 'm/kuis': 'm/soal', 'm/hasil': 'm/soal' };
 
+const MNAV_GRUP = [['BELAJAR', ['m/beranda', 'm/belajar', 'm/soal', 'm/zoom']], ['AKUN', ['m/riwayat', 'm/profil']]];
+const tglHariIni = () => { try { return new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Tokyo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
+function zoomSedangLive(B) { const now = Date.now(); return !!(B && B.zoom.find(z => { const t = toDate(z.mulai); return z.status !== 'selesai' && t && t.getTime() <= now && t.getTime() + num(z.durasi, 60) * 60000 > now; })); }
+const cariBox = () => `<div class="gcari" id="gcari"><label class="gcari-in">${ic('search')}<input id="gq" type="search" autocomplete="off" spellcheck="false" placeholder="Cari materi, kosakata, atau soal..." aria-label="Cari materi, kosakata, atau soal"><kbd class="only-d">/</kbd><button type="button" class="btn-ico sm only-m" data-act="cariTutup" aria-label="Tutup pencarian">${ic('close')}</button></label><div class="gcari-hasil" id="gcariHasil" role="listbox" aria-label="Hasil pencarian" hidden></div></div><button class="btn-ico only-m" data-act="cariBuka" aria-label="Cari">${ic('search')}</button>`;
 function shellMember(route, body) {
   const B = S.boot, nama = (S.auth && S.auth.nama) || '';
   const aktif = MNAV_ROOT[route] || route, unread = B ? B.pengumuman.filter(p => !S.read[p.id]).length : 0;
   const jad = B && B.jadwal, judul = MNAV.find(x => x[0] === aktif);
-  const fokus = route === 'm/kuis';
+  const fokus = route === 'm/kuis', live = zoomSedangLive(B);
+  const prog = B ? (B.target && B.target.ada ? B.target.progres : pct(B.alur.filter(a => a.selesai).length, B.alur.length)) : 0;
+  const nav = MNAV_GRUP.map(g => `<div class="grp">${g[0]}</div>` + g[1].map(r => { const n = MNAV.find(x => x[0] === r); return `<button class="${aktif === n[0] ? 'on' : ''}" data-go="${n[0]}" ${aktif === n[0] ? 'aria-current="page"' : ''}>${ic(n[1])}<span>${n[2]}</span>${n[0] === 'm/zoom' && live ? '<span class="cnt">Live</span>' : ''}</button>`; }).join('')).join('');
   return `${B && B.profil.pratinjau ? `<div class="preview-bar">Mode pratinjau admin — data tidak disimpan. <a href="javascript:void(0)" data-go="a/ringkasan" style="color:#3d2c06;text-decoration:underline">Kembali ke dashboard</a></div>` : ''}
-  <div class="app">
-  <aside class="side" aria-label="Navigasi utama"><div>${logo()}
-    <nav>${MNAV.map(n => `<button class="${aktif === n[0] ? 'on' : ''}" data-go="${n[0]}" ${aktif === n[0] ? 'aria-current="page"' : ''}>${ic(n[1])}<span>${n[2]}</span></button>`).join('')}</nav></div>
-    <div class="col gap2">${jad ? `<div class="row-b" style="background:var(--c-s1);border-radius:10px;padding:10px 12px"><span class="row small muted">${ic('verified')}Target Ujian</span><b class="small" style="color:var(--c-red)">第${esc(jad.ujian_ke)}回</b></div>` : ''}
-    <button class="sbtn" style="color:var(--c-bad)" data-act="keluar">${ic('logout')}<span>Keluar</span></button></div></aside>
+  <div class="app app-m">
+  <aside class="side" aria-label="Navigasi utama"><div><div class="logo">${logoMark(46)}<div>GOUKAKU PEDIA ID<small>Teman Belajar Kamu</small></div></div>
+    <nav>${nav}</nav></div>
+    <div class="col gap2"><div class="ucard"><div class="row"><div class="av">${esc((nama[0] || '?').toUpperCase())}</div><div class="f1" style="min-width:0"><b class="trunc" style="display:block">${esc(nama || 'Member')}</b><small>Member${jad ? ' · Target 第' + esc(jad.ujian_ke) + '回' : ''}</small></div></div>
+      <div class="row-b mt2 tiny"><span>Progres Alur Belajar</span><b>${prog}%</b></div><div class="bar"><i style="width:${prog}%"></i></div></div>
+    <button class="sbtn keluar" data-act="keluar">${ic('logout')}<span>Keluar</span></button></div></aside>
   <header class="topbar"><div class="topbar-in">
-    ${route === 'm/beranda' ? `<div class="only-m">${logoMark(38)}</div><div class="f1"><b style="font-family:var(--f-head);color:var(--c-head)">Halo, ${esc(nama.split(' ')[0] || 'Kamu')} \uD83D\uDC4B</b><div class="tiny muted">${jad ? esc(jad.nama) : 'Teman Belajar Kamu'}</div></div>`
+    ${route === 'm/beranda' ? `<div class="only-m">${logoMark(38)}</div><div class="f1 tb-tgl"><span class="only-d">${esc(tglHariIni())}</span><b class="only-d">Selamat belajar</b></div>`
       : `${['m/kuis', 'm/hasil', 'm/kartu'].indexOf(route) > -1 || !judul ? `<button class="btn-ico" data-act="back" aria-label="Kembali">${ic('arrow_back')}</button>` : ''}<h1 class="tt f1 trunc">${esc(S.ui.title || (judul ? judul[2] : ''))}</h1>`}
+    ${fokus || !B ? '' : cariBox()}
     <span id="syncDot" class="sync-dot" title="Tersinkron"></span>
     <button class="btn-ico" data-act="tema" aria-label="Ganti tema">${ic(document.documentElement.dataset.theme === 'dark' ? 'light_mode' : 'dark_mode')}</button>
     <button class="btn-ico" style="position:relative" data-act="bukaNotif" aria-label="Pengumuman">${ic('notifications')}${unread ? `<span class="bell-dot">${unread}</span>` : ''}</button>
@@ -823,6 +831,114 @@ function shellMember(route, body) {
   ${fokus ? '' : `<nav class="bnav" aria-label="Navigasi bawah">${MNAV.filter(n => n[0] !== 'm/riwayat').map(n => `<button class="${aktif === n[0] ? 'on' : ''}" data-go="${n[0]}">${ic(n[1], aktif === n[0] ? 'fill' : '')}<span>${n[2]}</span></button>`).join('')}</nav>`}
   </div>`;
 }
+
+/* ---------- PENCARIAN GLOBAL (materi, kosakata, paket, soal) ----------
+ * Ringan: tidak ada panggilan ke server. Data diambil dari S.boot yang sudah
+ * dimuat saat login, dan soal dari cache paket yang pernah dibuka di HP ini. */
+let _CARI = null, _cariSel = -1;
+const kanaJP = s => String(s || '').replace(/｜([^｜《》]+?)《([^》]+?)》/g, '$2').replace(/([㐀-鿿々〆ヵヶ]+)《([^》]+?)》/g, '$2');
+/* Kana → romaji sederhana, supaya siswa bisa mencari dengan huruf latin (kaigo, gyakutai) */
+const ROMA = (() => {
+  const b = 'あa い i う u え e お o か ka き ki く ku け ke こ ko さ sa し shi す su せ se そ so た ta ち chi つ tsu て te と to な na に ni ぬ nu ね ne の no は ha ひ hi ふ fu へ he ほ ho ま ma み mi む mu め me も mo や ya ゆ yu よ yo ら ra り ri る ru れ re ろ ro わ wa を o ん n が ga ぎ gi ぐ gu げ ge ご go ざ za じ ji ず zu ぜ ze ぞ zo だ da ぢ ji づ zu で de ど do ば ba び bi ぶ bu べ be ぼ bo ぱ pa ぴ pi ぷ pu ぺ pe ぽ po ぁ a ぃ i ぅ u ぇ e ぉ o ゔ vu'.replace('あa', 'あ a').split(' ');
+  const m = {}; for (let i = 0; i < b.length; i += 2) m[b[i]] = b[i + 1];
+  const y = { 'ゃ': 'a', 'ゅ': 'u', 'ょ': 'o' };
+  return s => {
+    s = String(s || '').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+    let o = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i], n = s[i + 1];
+      if (c === 'っ') { const r = m[n] || ''; o += r ? (r[0] === 'c' ? 't' : r[0]) : ''; continue; }
+      if (c === 'ー') { o += o.slice(-1); continue; }
+      if (y[n] && m[c] && m[c].length >= 2 && m[c].slice(-1) === 'i') { const r = m[c]; o += (/^(shi|chi|ji)$/.test(r) ? r.slice(0, -1) : r.slice(0, -1) + 'y') + y[n]; i++; continue; }
+      o += m[c] !== undefined ? m[c] : c;
+    }
+    return o + ' ' + o.replace(/ou/g, 'o').replace(/uu/g, 'u');
+  };
+})();
+function cariIndex() {
+  const B = S.boot; if (!B) return null;
+  const n = s => String(s || '').toLowerCase();
+  const mat = B.materi.map(m => ({ j: 'materi', id: m.id, t: plainJP(m.judul), s: (kamokuMateri(m)[0] || m.kamoku || '') + (m.tipe ? ' · ' + m.tipe.toUpperCase() : ''), h: n(plainJP(m.judul) + ' ' + kanaJP(m.judul) + ' ' + ROMA(kanaJP(m.judul)) + ' ' + (m.kamoku || '')) }));
+  const kos = B.kosakata.map(k => ({ j: 'kosakata', id: k.id, t: plainJP(k.jp), r: kanaJP(k.jp), s: k.arti || '', h: n(plainJP(k.jp) + ' ' + kanaJP(k.jp) + ' ' + ROMA(kanaJP(k.jp)) + ' ' + (k.arti || '') + ' ' + plainJP(k.cjp) + ' ' + (k.cid || '')) }));
+  const pk = B.paket_soal.map(p => ({ j: 'paket', id: p.id, t: plainJP(p.nama), s: p.jenis + ' · ' + p.jumlah + ' soal', h: n(plainJP(p.nama) + ' ' + p.jenis) }));
+  const soal = [], lihat = {}, pids = {};
+  const tambah = (pid, d) => {
+    if (!d || !d.soal) return; const p = B.paket_soal.find(x => x.id === pid); if (!p) return; pids[pid] = 1;
+    d.soal.forEach(q => { const key = pid + '|' + q.id; if (lihat[key]) return; lihat[key] = 1; const tx = plainJP(q.soal_jp);
+      soal.push({ j: 'soal', id: q.id, pid, t: plainJP(p.nama) + ' · No. ' + (q.nomor || ''), s: tx, h: n(tx + ' ' + kanaJP(q.soal_jp) + ' ' + ROMA(kanaJP(q.soal_jp)) + ' ' + (q.soal_id || '') + ' ' + (q.kamoku || '')) }); });
+  };
+  const pola = /^gp_soal_(.+?)_latihan(?:_.*)?$/;
+  Object.keys(SOAL_MEM).forEach(k => { const m = k.match(pola); if (m) tambah(m[1], SOAL_MEM[k]); });
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), m = k && k.match(pola); if (m && !SOAL_MEM[k]) { const c = LS.get(k); if (c && c.d) tambah(m[1], c.d); } } } catch (e) { }
+  return { boot: B, grup: [['materi', 'MATERI', 'picture_as_pdf', mat], ['kosakata', 'KOSAKATA', 'style', kos], ['paket', 'PAKET SOAL', 'assignment', pk], ['soal', 'SOAL', 'quiz', soal]], nPaketSoal: Object.keys(pids).length };
+}
+function cariTandai(teks, q) {
+  const t = String(teks || ''), i = q ? t.toLowerCase().indexOf(q) : -1;
+  if (i < 0) return esc(t);
+  return esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length));
+}
+function cariPotong(teks, q, pjg = 70) {
+  const t = String(teks || ''), i = t.toLowerCase().indexOf(q);
+  if (t.length <= pjg) return t; if (i < 0) return t.slice(0, pjg) + '…';
+  const a = Math.max(0, i - 20); return (a ? '…' : '') + t.slice(a, a + pjg) + (a + pjg < t.length ? '…' : '');
+}
+function cariJalankan(raw) {
+  const box = $('#gcariHasil'); if (!box) return;
+  const q = String(raw || '').trim().toLowerCase();
+  if (!q) { box.hidden = true; box.innerHTML = ''; return; }
+  if (!_CARI || _CARI.boot !== S.boot) _CARI = cariIndex(); if (!_CARI) return;
+  const kata = q.split(/\s+/).filter(Boolean), cocok = it => kata.every(k => it.h.indexOf(k) > -1);
+  const WARNA = { materi: 'k1', kosakata: 'k3', paket: 'k2', soal: 'k4' };
+  let html = '', ada = 0;
+  _CARI.grup.forEach(g => {
+    const hasil = g[3].filter(cocok).slice(0, g[0] === 'soal' ? 5 : 4); if (!hasil.length) return;
+    html += `<div class="gc-grp">${g[1]}</div>`;
+    hasil.forEach(it => {
+      ada++;
+      const sub = g[0] === 'soal' ? cariPotong(it.s, kata[0]) : it.s;
+      html += `<button type="button" class="gc-it" role="option" data-act="cariPilih" data-j="${g[0]}" data-id="${esc(it.id)}" ${it.pid ? `data-pid="${esc(it.pid)}"` : ''} data-q="${esc(it.t)}"><span class="gc-ic ${WARNA[g[0]]}">${ic(g[2])}</span><span class="f1" style="min-width:0"><b class="jp">${cariTandai(it.t, kata[0])}${it.r && it.r !== it.t ? ` <small>${cariTandai(it.r, kata[0])}</small>` : ''}</b><small class="trunc">${cariTandai(sub, kata[0])}</small></span></button>`;
+    });
+  });
+  if (!ada) html = `<div class="gc-kosong">Tidak ada hasil untuk "<b>${esc(String(raw).trim())}</b>"</div>`;
+  const nP = S.boot.paket_soal.length;
+  html += `<div class="gc-cat">${ic('info')}<span>Soal dicari dari ${_CARI.nPaketSoal} dari ${nP} paket yang sudah pernah kamu buka di HP ini.</span></div>`;
+  box.innerHTML = html; box.hidden = false; _cariSel = -1;
+}
+const cariDb = debounce(v => cariJalankan(v), 120);
+function cariTutupPanel() { const b = $('#gcariHasil'); if (b) b.hidden = true; }
+ACT.cariBuka = () => { document.body.classList.add('cari-on'); const q = $('#gq'); if (q) setTimeout(() => q.focus(), 30); };
+ACT.cariTutup = () => { document.body.classList.remove('cari-on'); cariTutupPanel(); const q = $('#gq'); if (q) { q.value = ''; q.blur(); } };
+ACT.cariPilih = el => {
+  const j = el.dataset.j, id = el.dataset.id, pid = el.dataset.pid, B = S.boot;
+  ACT.cariTutup();
+  if (j === 'materi') return ACT.bukaMateri({ dataset: { id } });
+  if (j === 'kosakata') { S.ui.qKosa = el.dataset.q || ''; S.ui.kamoku = ''; return go('m/belajar', { tab: 'kosakata' }); }
+  if (j === 'paket') return go('m/soal');
+  if (j === 'soal') {
+    const p = B.paket_soal.find(x => x.id === pid);
+    if (!p || !p.terbuka) return toast('Paket soal ini belum terbuka untukmu.', 'warn');
+    mulaiPaket(pid, 'latihan').then(() => {
+      const Q = S.quiz; if (!Q || Q.paket_id !== pid) return;
+      const i = Q.soal.findIndex(q => String(q.id) === String(id)); if (i > -1) { Q.idx = i; simpanKuis(); render(true); }
+    });
+  }
+};
+document.addEventListener('input', e => { if (e.target && e.target.id === 'gq') cariDb(e.target.value); });
+document.addEventListener('focusin', e => { if (e.target && e.target.id === 'gq') { _CARI = cariIndex(); if (e.target.value) cariJalankan(e.target.value); } });
+document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('#gcariHasil')) e.preventDefault(); });
+document.addEventListener('click', e => { if (!e.target.closest('#gcari') && !e.target.closest('[data-act="cariBuka"]')) cariTutupPanel(); });
+document.addEventListener('keydown', e => {
+  const ae = document.activeElement, ketik = ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable);
+  if (e.key === '/' && !ketik && $('#gq') && window.innerWidth >= 1024 && !$('#ovl')) { e.preventDefault(); $('#gq').focus(); return; }
+  if (!e.target || e.target.id !== 'gq') return;
+  const it = $$('#gcariHasil .gc-it');
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!it.length) return; e.preventDefault();
+    _cariSel = (_cariSel + (e.key === 'ArrowDown' ? 1 : -1) + it.length) % it.length;
+    it.forEach((b, i) => b.classList.toggle('sel', i === _cariSel)); it[_cariSel].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter') { if (it.length) { e.preventDefault(); ACT.cariPilih(it[Math.max(_cariSel, 0)]); } }
+  else if (e.key === 'Escape') { e.stopPropagation(); ACT.cariTutup(); }
+}, true);
 const skeletonMember = () => `<div class="sk" style="height:220px"></div><div class="grid g4"><div class="sk" style="height:110px"></div><div class="sk" style="height:110px"></div><div class="sk" style="height:110px"></div><div class="sk" style="height:110px"></div></div><div class="sk" style="height:180px"></div>`;
 
 /* ---------- Bootstrap: 1 panggilan = seluruh data member ---------- */
@@ -893,20 +1009,29 @@ R['m/beranda'] = () => {
   const cd = `<section class="cd-card" style="order:1" aria-label="Hitung mundur ujian"><div class="glow"></div><div style="position:relative">
     <div class="row-b"><div><div class="tiny" style="color:var(--c-pale);font-weight:800;letter-spacing:.08em;text-transform:uppercase">Target Ujian Nasional</div><div style="font-family:var(--f-head);font-weight:700">${B.jadwal ? esc(B.jadwal.nama) : '介護福祉士'}</div></div>
       ${T.ada && T.status ? `<span class="st-pill ${stOk ? 'ok' : 'warn'}">${esc({ sesuai: 'Sesuai jadwal \uD83D\uDC4D', cepat: 'Lebih cepat \uD83D\uDE80', tertinggal: 'Tertinggal ' + (T.status.kurang || '') + ' langkah', akhir: 'Minggu terakhir \uD83D\uDD25', selesai: 'Selesai' }[T.status.kode] || T.status.teks)}</span>` : ''}</div>
-    ${T.ada ? `<div class="row-b mt3"><div class="row" style="align-items:baseline"><span class="cd-num">${T.sisa_hari}</span><div><div style="font-weight:800;color:var(--c-pale);font-size:13px;text-transform:uppercase">hari lagi</div><div class="tiny jp" style="opacity:.8">menuju ujian 介護福祉士 · ${fTgl(T.tanggal)}</div></div></div>${stamp()}</div>
-      <p class="small mt2" style="opacity:.9">${esc(T.pesan)}</p>
+    ${T.ada ? `<p class="small mt2" style="opacity:.9">${esc(T.pesan)}</p>
       <div class="cd-in"><div class="row-b mb2"><b class="row small">${ic('task_alt')} Target Minggu Ini</b><div class="row">${ring(pct(tDone, tTot), 34, 4, `<span style="font-size:10px;color:#75D2FB">${tDone}/${tTot}</span>`, '#75D2FB', 'rgba(255,255,255,.2)')}<span class="tiny" style="color:var(--c-pale)">${pct(tDone, tTot)}% beres</span></div></div>
         <div class="col gap1">${(T.target || []).map(x => `<button class="tgt ${x.selesai ? 'done' : ''}" data-act="bukaItem" data-tipe="${esc(x.tipe_item)}" data-id="${esc(x.item_id)}">${ic(x.selesai ? 'check_circle' : 'radio_button_unchecked', x.selesai ? 'fill' : '')}<span class="t f1 small">${furi(x.judul)}</span>${ic('chevron_right')}</button>`).join('') || `<div class="small" style="opacity:.85">\uD83C\uDF89 Semua langkah selesai! Lanjutkan 模擬試験 dan ulangi soal yang salah.</div>`}</div>
         ${T.status && T.status.kode === 'tertinggal' ? `<div class="tiny mt2" style="color:#FDE68A;font-weight:700">${esc(T.status.teks)}</div>` : ''}<div class="row-b mt3 tiny" style="color:var(--c-pale)"><span>Progres Alur Belajar</span><b>${T.progres}%</b></div><div class="bar mt1" style="background:rgba(255,255,255,.2)"><i style="width:${T.progres}%;background:#75D2FB"></i></div></div>`
       : `<p class="mt3">${esc(T.pesan || 'Tanggal ujian akan diumumkan.')}</p>`}</div></section>`;
-  const welcome = `<section class="welcome" style="order:2"><div class="f1"><div class="tiny" style="color:var(--c-pale);font-weight:800;letter-spacing:.06em;text-transform:uppercase">Semangat Belajar</div>
-      <h3 style="color:#fff" class="mt1">Asah Kemampuan Ujian ${furi('｜介護福祉士《かいごふくしし》')}</h3><p class="small mt1" style="opacity:.9">${nxt ? 'Langkah berikutnya: ' + furi(nxt.judul) : 'Semua langkah Alur Belajar selesai \uD83C\uDF89'}</p></div>
-    <button class="btn btn-white" data-act="lanjut">Lanjut ${ic('play_arrow', 'fill')}</button></section>`;
-  const stats = `<section style="order:3"><div class="row-b mb2"><h3>Capaian Belajar</h3><span class="tiny muted">Diperbarui otomatis</span></div><div class="mstat">
-    <div class="card">${ring(T.ada ? T.progres : pct(B.alur.filter(a => a.selesai).length, B.alur.length), 52, 5, `<span style="font-size:12px">${B.alur.filter(a => a.selesai).length}/${B.alur.length}</span>`)}<b class="mt1">Langkah</b><span class="tiny muted">Alur selesai</span></div>
-    <div class="card">${ring(pct(dik, ps.length), 52, 5, `<span style="font-size:12px">${dik}/${ps.length}</span>`, 'var(--c-sky)')}<b class="mt1">Paket Soal</b><span class="tiny muted">Dikerjakan</span></div>
-    <div class="card">${ring(mogi ? pct(mogi.skor, mogi.total) : 0, 52, 5, `<span style="font-size:12px">${mogi ? pct(mogi.skor, mogi.total) + '%' : '–'}</span>`, mogi && pct(mogi.skor, mogi.total) >= B.garis_aman ? 'var(--c-ok)' : 'var(--c-amber)')}<b class="mt1">模擬試験</b><span class="tiny muted">Nilai terakhir</span></div>
-    <div class="card"><div class="ring" style="width:52px;height:52px;border-radius:50%;background:#FFDAD6;font-size:24px">\uD83D\uDD25</div><b class="mt1" style="color:var(--c-red)">${st} Hari</b><span class="tiny muted">Daily streak</span></div></div></section>`;
+  const namaD = esc(((S.auth && S.auth.nama) || B.profil.nama || 'Kamu').split(' ')[0]);
+  const sisa = T.ada ? num(T.sisa_hari) : null;
+  const hero = `<section class="mhero" aria-label="Sapaan"><div class="mhero-l">
+      <span class="mhero-eb">Member aktif${B.jadwal ? ' · 第' + esc(B.jadwal.ujian_ke) + '回' : ''}</span>
+      <div class="mhero-sapa"><h1>Halo, ${namaD}!</h1><div class="semangat"><b>Selalu semangat yaaa!!!</b>Aku akan setia menemanimu sampai lulus...</div></div>
+      <div class="row wrap gap2 mt4"><button class="btn btn-red" data-act="lanjut">${ic('play_arrow', 'fill')} Lanjut belajar</button><button class="btn mhero-kaca" data-go="m/belajar" data-tab="materi">Lihat materi</button></div></div>
+    ${sisa !== null ? `<div class="mhero-cd" aria-label="Hitung mundur ujian">${ring(Math.max(3, Math.min(100, sisa / 730 * 100)), 136, 10, `<b>${sisa}</b><small>hari lagi</small>`, '#F5A623', 'rgba(255,255,255,.16)')}<span class="mhero-tgl">Ujian ${fTgl(T.tanggal)}</span></div>` : ''}
+  </section>`;
+  const langk = B.alur.filter(a => a.selesai).length, mg = mogi ? pct(mogi.skor, mogi.total) : null;
+  const h7 = []; for (let i = 6; i >= 0; i--) { const d = new Date(hariJST() - i * 86400000); h7.push({ k: d.toISOString().slice(0, 10), l: i ? HARI[d.getUTCDay()] : 'Ini' }); }
+  B.hasil.forEach(h => { const d = toDate(h.selesai); if (d) { const k = new Date(hariJST(d)).toISOString().slice(0, 10); const x = h7.find(z => z.k === k); if (x) x.on = 1; } });
+  const kartuSt = (ico, kls, lbl, val, sub) => `<div class="card mst"><div class="mst-top"><span class="mst-lbl">${lbl}</span><span class="mst-ic ${kls}">${ic(ico)}</span></div><div class="mst-val">${val}</div>${sub}</div>`;
+  const stats = `<section style="order:3"><div class="row-b mb2"><h3>Capaian Belajar</h3><span class="tiny muted">Diperbarui otomatis</span></div><div class="mstat2">
+    ${kartuSt('route', 'k1', 'Langkah alur', `${langk}<small> / ${B.alur.length}</small>`, `<div class="mst-sub">${T.ada ? T.progres : pct(langk, B.alur.length)}% selesai</div>`)}
+    ${kartuSt('assignment', 'k2', 'Paket soal', `${dik}<small> / ${ps.length}</small>`, '<div class="mst-sub">sudah dikerjakan</div>')}
+    ${kartuSt('workspace_premium', 'k3', '模擬試験', mg !== null ? mg + '<small>%</small>' : '–', `<div class="mst-sub">${mg === null ? 'Belum dicoba' : mg >= B.garis_aman ? 'Di atas garis aman' : 'Garis aman ' + B.garis_aman + '%'}</div>`)}
+    ${kartuSt('local_fire_department', 'k4', 'Daily streak', `${st}<small> hari</small>`, `<div class="week7" aria-label="Aktivitas 7 hari">${h7.map((x, i) => `<span class="${S.act[x.k] || x.on ? 'on' : ''} ${i === 6 ? 'today' : ''}"><i></i>${x.l}</span>`).join('')}</div>`)}
+  </div></section>`;
   const peng = pin.length ? `<section style="order:4" class="col gap2">${pin.map(p => `<div class="card row" style="border-left:4px solid var(--c-red);cursor:pointer" data-act="bukaPeng" data-id="${esc(p.id)}">${ic('campaign', 'fill')}<div class="f1"><b class="small">${esc(p.judul)}</b><div class="tiny muted trunc">${esc(p.isi)}</div></div>${ic('chevron_right')}</div>`).join('')}</section>` : '';
   const materiBelajar = B.materi.filter(m => m.kelompok !== 'ringkasan_trik' && m.kelompok !== 'semua_soal');
   const kel = {}; materiBelajar.forEach(m => { const k0 = kamokuMateri(m)[0] || m.kamoku; (kel[k0] = kel[k0] || []).push(m); });
@@ -928,7 +1053,7 @@ R['m/beranda'] = () => {
   const akt = `<section style="order:8" class="card"><div class="row-b"><h3 class="row">${ic('bar_chart')} Aktivitas 7 Hari</h3><span class="chip pale">${tot} aktivitas</span></div>
     <div class="chart-bars">${hari.map((x, i) => `<div class="b"><i class="${val[i] === mx && mx > 0 ? 'hi' : ''}" style="height:${Math.max(6, val[i] / mx * 100)}%">${val[i] === mx && val[i] ? `<span>${val[i]}</span>` : ''}</i><small>${x.l}</small></div>`).join('')}</div>
     <div class="row small mt3" style="background:var(--c-s1);border-radius:10px;padding:8px 10px">${ic('verified', '')}<span>${st ? `Streak <b>${st} hari</b> berturut-turut! Pertahankan \uD83D\uDCAA` : 'Mulai belajar hari ini untuk memulai streak \uD83D\uDD25'}</span></div></section>`;
-  return `<div class="dash"><div class="col gap4 colL">${welcome}${stats}${materi}${paket}</div><div class="col gap4 colR">${cd}${peng}${zoom}${akt}</div></div>`;
+  return `${hero}<div class="dash"><div class="col gap4 colL">${stats}${materi}${paket}</div><div class="col gap4 colR">${cd}${peng}${zoom}${akt}</div></div>`;
 };
 /* Susunan beranda HP: urutan kartu mengikuti PRD (countdown paling atas) */
 (() => { const s = document.createElement('style'); s.textContent = '@media(max-width:1023px){.dash{display:flex;flex-direction:column}.dash .colL,.dash .colR{display:contents}}'; document.head.appendChild(s); })();
