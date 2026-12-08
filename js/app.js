@@ -227,7 +227,7 @@ function go(route, params = {}, opt = {}) {
   if (S.route && !opt.replace && !opt.noHist && (S.route !== route || JSON.stringify(S.params) !== JSON.stringify(params))) {
     S.hist.push({ route: S.route, params: S.params }); if (S.hist.length > 40) S.hist.shift();
   }
-  if (S.quiz && S.quiz.mode === 'ujian' && !S.quiz.selesai && S.route === 'm/kuis' && route !== 'm/kuis' && !opt.force) {
+  if (S.quiz && S.quiz.mode === 'ujian' && !S.quiz.selesai && ((S.route === 'm/kuis' && route !== 'm/kuis') || (S.quiz.coba && S.route === 'coba' && route !== 'coba')) && !opt.force) {
     confirmBox('Ujian sedang berjalan. Jawabanmu tersimpan di HP dan timer tetap berjalan. Keluar dari layar ujian?', 'Keluar').then(y => { if (y) go(route, params, Object.assign({}, opt, { force: true })); });
     return;
   }
@@ -567,17 +567,17 @@ ACT.suara = el => {
 /* ---------- Coba Gratis ---------- */
 R.coba = () => {
   S.ui.title = 'Coba Simulasi Ujian Gratis';
-  // Simulasi yang sedang berjalan dipulihkan setelah refresh (timer tetap mengikuti jam)
+  // Pulihkan setelah refresh: data calon murid + soal yang sedang dikerjakan
   if (!S.coba) {
     const t = LS.get('gp_coba', null);
-    S.coba = t && (t.step === 'sesi' || t.step === 'antara') ? t : { step: 'form' };
-    if (S.coba.step === 'sesi') cobaJalankanTimer();
+    S.coba = t && t.lead_id && t.paket ? Object.assign(t, { step: 'pilih' }) : { step: 'form' };
+    const q = LS.get('gp_coba_quiz', null);
+    if (S.coba.lead_id && q && q.coba && !q.selesai && q.lead_id === S.coba.lead_id) { S.quiz = q; S.coba.step = 'kerja'; }
   }
   const c = S.coba;
-  if (c.step === 'sesi' || c.step === 'antara') LS.set('gp_coba', Object.assign({}, c, { hasil: undefined, gagal: false }));
   if (c.step === 'form') {
     const j = (S.pub && S.pub.jadwal) || [];
-    return `<div class="auth"><div class="card" style="max-width:520px"><span class="chip red">${ic('bolt')} GRATIS</span><h2 class="mt2">Coba Simulasi Ujian Gratis</h2><p class="muted small mt1">125 soal dalam 2 sesi bertimer: 午前 (Aパート) 105 menit, lalu 午後 (Bパート & Cパート) 115 menit. Isi data singkat untuk memulai.</p>
+    return `<div class="auth"><div class="card" style="max-width:520px"><span class="chip red">${ic('bolt')} GRATIS</span><h2 class="mt2">Coba Soal Ujian Gratis</h2><p class="muted small mt1">125 soal ujian (午前 dan 午後), sama seperti Bank Soal member: pilih <b>Latihan</b> dengan pembahasan & TRIK JITU langsung, atau <b>Bertimer</b> seperti hari ujian. Isi data singkat untuk memulai.</p>
       ${S.pub && S.pub.brand && S.pub.brand.pdf_coba ? `<a class="btn btn-light btn-block mt3" href="${esc(S.pub.brand.pdf_coba)}" target="_blank" rel="noopener">${ic('download')} Unduh PDF simulasi (gratis)</a>` : ''}
       <form data-form="coba" class="mt4" novalidate>
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -588,95 +588,117 @@ R.coba = () => {
         <div class="fld"><label for="cTg">Target ujian</label><select id="cTg" class="inp" name="target_ujian">${j.map(x => `<option value="${esc(x.ujian_ke)}">${esc(x.nama)}</option>`).join('')}<option value="">Belum tahu</option></select></div></div>
         <label class="chk mb3"><input type="checkbox" name="setuju_wa"><span>Saya bersedia menerima info & promo lewat WhatsApp</span></label>
         <p class="tiny muted mb3">Data kamu dipakai sesuai <a href="javascript:void(0)" data-go="legal" data-id="privasi">Kebijakan Privasi</a>.</p>
-        <button class="btn btn-red btn-block" type="submit">Mulai Kerjakan ${ic('arrow_forward')}</button></form></div></div>`;
+        <button class="btn btn-red btn-block" type="submit">Mulai ${ic('arrow_forward')}</button></form></div></div>`;
   }
-  if (c.step === 'antara') {
-    const terjawab = Object.keys(c.jawab).length;
-    return `<div class="auth"><div class="card" style="max-width:520px"><span class="chip red">${ic('timer')} Sesi 午前 selesai</span><h2 class="mt2">Lanjut ke 午後</h2>
-      <p class="muted small mt2">Kamu sudah menjawab ${terjawab} soal di sesi 午前. Sesi 午後 (Bパート & Cパート) berlangsung 115 menit dan timer mulai saat kamu menekan tombol di bawah.</p>
-      <button class="btn btn-red btn-block mt4" data-act="cobaSesi2">Mulai Sesi 午後 ${ic('arrow_forward')}</button></div></div>`;
-  }
-  if (c.step === 'sesi') {
-    const q = c.soal[c.idx], n = c.soal.length, jaw = c.jawab[q.id];
-    const terjawab = c.soal.filter(s => c.jawab[s.id] !== undefined).length;
-    return `<div class="wrapx" style="max-width:820px;padding-top:16px;padding-bottom:100px">
-      <div class="row-b mb3"><span class="chip">${ic('timer')} ${c.sesi === '午前' ? '午前 · Aパート' : '午後 · Bパート & Cパート'}</span><b id="cobaWaktu" class="small">${fWaktuSisa(c.akhir - Date.now())}</b></div>
-      <div class="row-b mb3"><span class="tiny muted">Soal ${noSoal(c.soal, c.idx, pakaiNomor(c.soal))}${pakaiNomor(c.soal) ? ` (${c.idx + 1} / ${n})` : ` / ${n}`}</span><span class="tiny muted">Terjawab ${terjawab} / ${n} di sesi ini</span></div>
-      <div class="bar mb4"><i style="width:${pct(terjawab, n)}%"></i></div>
-      ${soalHTML(q, { pilih: jaw, terjemah: c.terjemah, nomor: noSoal(c.soal, c.idx, pakaiNomor(c.soal)) })}
-      <div class="row-b mt4"><button class="btn btn-light" data-act="cobaNav" data-d="-1" ${c.idx === 0 ? 'disabled' : ''}>${ic('chevron_left')} Sebelumnya</button>
-      ${c.idx < n - 1 ? `<button class="btn btn-primary" data-act="cobaNav" data-d="1">Berikutnya ${ic('chevron_right')}</button>` : `<button class="btn btn-red" data-act="cobaSelesai">${c.sesi === '午前' ? 'Selesai Sesi 午前' : 'Selesai & Kirim Skor'} ${ic('flag')}</button>`}</div></div>`;
-  }
-  // hasil: skor dari server (kunci jawaban tidak dikirim ke browser)
-  if (!c.hasil) {
-    if (c.gagal) return `<div class="auth"><div class="card center"><h3>Skor belum terkirim</h3><p class="small muted mt2">Koneksi bermasalah. Jawabanmu masih tersimpan di halaman ini.</p><button class="btn btn-primary btn-block mt4" data-act="cobaKirimUlang">Kirim ulang</button></div></div>`;
-    return `<div class="wrapx mt5"><div class="sk" style="height:260px"></div></div>`;
-  }
-  const h = c.hasil, s1 = h.sesi['午前'], s2 = h.sesi['午後'];
-  return `<div class="wrapx" style="max-width:860px;padding:20px 16px 60px">
-    <div class="res-hero"><div class="tiny" style="letter-spacing:.1em;text-transform:uppercase;opacity:.85">Skor Simulasi Ujian Gratis</div><div class="score mt2">${h.benar}<span style="font-size:28px;opacity:.7">/${h.total}</span></div>
-      <p class="mt2">午前 (Aパート): ${s1.benar}/${s1.total} · 午後 (Bパート & Cパート): ${s2.benar}/${s2.total}</p>
-      <p class="mt2">${pct(h.benar, h.total) >= 60 ? 'Hebat! Dasarmu sudah bagus. Tinggal diasah dengan TRIK JITU \uD83D\uDD25' : 'Tidak apa-apa! Dengan Alur Belajar & TRIK JITU, nilaimu pasti naik \uD83D\uDCAA'}</p>
-      <div class="row wrap mt4" style="justify-content:center">${h.pdf ? `<a class="btn btn-white" href="${esc(h.pdf)}" target="_blank" rel="noopener">${ic('download')} Unduh PDF Simulasi</a>` : ''}<button class="btn btn-ghost" style="color:#fff" data-act="ke" data-to="paket">Daftar Sekarang</button><button class="btn btn-ghost" style="color:#fff" data-act="cobaUlang">Ulangi</button></div></div>
-    ${h.pembahasan && h.pembahasan.length ? `<h3 class="mt5 mb2">Pembahasan soal yang belum tepat</h3><p class="small muted mb3">Menampilkan ${h.pembahasan.length} soal pertama yang belum tepat.</p>${h.pembahasan.map(q => `${soalHTML(q, { pilih: c.jawab[q.id], tampilKunci: true, terjemah: true, noLapor: true })}<div class="mt3 mb5">${trikHTML(q)}</div>`).join('')}` : ''}
-    <div class="band-coba mt5"><div><h3>Mau pembahasan lengkap semua soal?</h3><p class="small muted">13 paket soal + 模擬試験 + kelas Zoom.</p></div><button class="btn btn-primary" data-act="ke" data-to="paket">Lihat Paket</button></div></div>`;
+  if (c.step === 'kerja' && S.quiz && S.quiz.coba) return `<div class="wrapx pub-kuis" style="max-width:1100px;padding-top:12px">${kuisHTML(S.quiz)}</div>`;
+  if (c.step === 'hasil') return cobaHasilHTML(c);
+  // Pilih cara mengerjakan (seperti kartu paket di Bank Soal)
+  const p = c.paket || {}, jml = c.jumlah || {}, nilai = c.nilai || {};
+  const sesiList = ['午前', '午後'].filter(s => jml[s]);
+  const baris = s => `<div class="sesi-row col gap1" style="border-top:1px solid var(--c-line);padding-top:12px">
+      <div class="row-b wrap gap2"><b class="jp">Sesi ${s} · ${s === '午前' ? 'Aパート' : 'Bパート & Cパート'}</b><span class="tiny muted">${jml[s]} soal${nilai[s] ? ` · nilai terakhir <b>${nilai[s].skor}/${nilai[s].total}</b>` : ''}</span></div>
+      <div class="row wrap gap2"><button class="btn btn-light btn-sm" data-act="cobaMulai" data-sesi="${s}" data-mode="latihan">${ic('edit_note')} Latihan</button>
+        <button class="btn btn-red btn-sm" data-act="cobaMulai" data-sesi="${s}" data-mode="ujian">${ic('timer')} Bertimer ${(c.menit && c.menit[s]) || SESI_MENIT[s]} menit</button></div></div>`;
+  return `<div class="wrapx" style="max-width:820px;padding:20px 16px 60px">
+    <div class="res-hero" style="text-align:left"><span class="chip" style="background:rgba(255,255,255,.18);color:#fff">${ic('bolt')} GRATIS</span><h2 class="mt2" style="color:#fff">Halo, ${esc(c.nama || 'Kak')}! Pilih cara mengerjakan</h2><p class="mt1" style="opacity:.9">Sama seperti Bank Soal member: latihan santai atau ujian bertimer.</p></div>
+    <div class="card col gap2 mt4"><div class="row-b"><span class="chip jp">${esc(p.jenis || '過去問')}</span><span class="chip ok">${sesiList.reduce((t, s) => t + num(jml[s]), 0)} soal</span></div>
+      <h3 class="jp">${furi(p.nama || 'Paket simulasi')}</h3>
+      ${sesiList.map(baris).join('') || '<p class="small muted">Soal simulasi belum tersedia.</p>'}
+      <div class="grid g2 mt2" style="gap:10px"><div class="card" style="background:var(--c-pale);box-shadow:none"><b class="row gap1">${ic('edit_note')} Latihan</b><p class="small muted mt1">Tanpa timer. Setelah menjawab langsung terlihat benar/salah, terjemahan, analisa, dan TRIK JITU.</p></div>
+        <div class="card" style="background:var(--c-pale);box-shadow:none"><b class="row gap1">${ic('timer')} Bertimer</b><p class="small muted mt1">Seperti hari ujian: timer berjalan, bisa tandai ragu-ragu. Nilai & pembahasan muncul setelah selesai.</p></div></div></div>
+    ${c.pdf ? `<a class="btn btn-light btn-block mt3" href="${esc(c.pdf)}" target="_blank" rel="noopener">${ic('download')} Unduh PDF simulasi (gratis)</a>` : ''}
+    <div class="band-coba mt4"><div><h3>Mau semua 13 paket soal + TRIK JITU lengkap?</h3><p class="small muted">Simpan nilaimu dan belajar terarah sampai hari ujian.</p></div><button class="btn btn-primary" data-act="ke" data-to="paket">Lihat Paket</button></div>
+    <p class="center mt4"><a href="javascript:void(0)" class="small" data-act="cobaUlang">Bukan ${esc(c.nama || 'kamu')}? Mulai dengan data lain</a></p></div>`;
 };
-/* Format sisa waktu mm:ss */
-function fWaktuSisa(ms) { const t = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
+/* Simpan ringkasan Coba Gratis (tanpa soal) supaya bisa dipulihkan setelah refresh */
+function simpanCoba() { const c = S.coba; if (c && c.lead_id) LS.set('gp_coba', { lead_id: c.lead_id, nama: c.nama, paket: c.paket, jumlah: c.jumlah, menit: c.menit, pdf: c.pdf, nilai: c.nilai || {} }); }
 FORM.coba = (f, d) => kunciTombol(f, async () => {
   if (!d.nama || d.nama.trim().length < 2) return errField(f, 'nama', 'Nama wajib diisi');
   if (!/^(\+?62|0)8\d{7,12}$/.test(String(d.no_wa).replace(/[\s-]/g, ''))) return errField(f, 'no_wa', 'Nomor WA tidak valid. Contoh: 08123456789');
   if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) return errField(f, 'email', 'Format email tidak valid');
   errField(f);
   try {
-    const r = await API.call('p.coba.mulai', d);
-    if (!r.soal.length) return toast('Soal simulasi belum tersedia.', 'warn');
-    S.coba = { step: 'sesi', sesi: '午前', lead_id: r.lead_id, soal: r.soal, idx: 0, jawab: {}, terjemah: false, akhir: Date.now() + r.menit * 60000 };
-    cobaJalankanTimer();
-    render(true);
+    const r = await API.call('p.coba.mulai', Object.assign({}, d, { ringkas: true }));
+    if (!r.jumlah) return toast('Server belum diperbarui. Silakan coba lagi nanti.', 'warn');
+    S.coba = { step: 'pilih', lead_id: r.lead_id, nama: d.nama.trim().split(' ')[0], paket: r.paket, jumlah: r.jumlah, menit: r.menit, pdf: r.pdf, nilai: {} };
+    simpanCoba(); render(true);
   } catch (e) { toast(e.message, 'err'); }
 });
-ACT.cobaNav = el => { S.coba.idx = Math.max(0, Math.min(S.coba.soal.length - 1, S.coba.idx + num(el.dataset.d))); render(true); };
-/* Timer sesi: berjalan di latar, otomatis mengirim jawaban saat waktu habis */
-function cobaJalankanTimer() {
-  cobaHentikanTimer();
-  S.cobaTimer = setInterval(() => {
-    const c = S.coba, el = document.getElementById('cobaWaktu');
-    if (!c || c.step !== 'sesi' || !el) return;
-    const sisa = c.akhir - Date.now();
-    if (sisa <= 0) { toast('Waktu sesi habis, jawaban dikirim otomatis', 'warn', 4000); cobaSelesaiSesi(true); return; }
-    el.textContent = fWaktuSisa(sisa);
-  }, 1000);
-}
-function cobaHentikanTimer() { if (S.cobaTimer) clearInterval(S.cobaTimer); S.cobaTimer = null; }
-async function cobaSelesaiSesi(otomatis) {
-  const c = S.coba;
-  if (!c || c.step !== 'sesi') return;
-  const belum = c.soal.filter(q => c.jawab[q.id] === undefined).length;
-  if (!otomatis && belum && !await confirmBox(`Masih ada ${belum} soal belum dijawab. Selesaikan sesi ini sekarang?`, 'Selesai')) return;
-  cobaHentikanTimer();
-  if (c.sesi === '午前') { c.step = 'antara'; render(true); return; }
-  c.step = 'hasil'; c.hasil = null; c.gagal = false; render(true);
-  await cobaKirimHasil();
-}
-async function cobaKirimHasil() {
-  const c = S.coba;
-  try { c.hasil = await API.call('p.coba.hasil', { lead_id: c.lead_id, jawaban: c.jawab }); LS.del('gp_coba'); }
-  catch (e) { c.gagal = true; toast(e.message, 'err'); }
-  render(true);
-}
-ACT.cobaSelesai = () => cobaSelesaiSesi(false);
-ACT.cobaKirimUlang = () => { S.coba.gagal = false; render(true); cobaKirimHasil(); };
-ACT.cobaSesi2 = async el => {
-  const c = S.coba; el.classList.add('loading');
+const COBA_SOAL = {};
+ACT.cobaMulai = async el => {
+  const c = S.coba, sesi = el.dataset.sesi, mode = el.dataset.mode === 'ujian' ? 'ujian' : 'latihan';
+  const menit = (c.menit && c.menit[sesi]) || SESI_MENIT[sesi] || 105, label = plainJP((c.paket && c.paket.nama) || 'Coba Gratis') + ' · Sesi ' + sesi;
+  if (mode === 'ujian' && !await confirmBox(`<b>${esc(label)}</b><br>${menit} menit.<br><br>Timer berjalan seperti ujian asli. Jawaban tersimpan otomatis di HP dan dinilai saat selesai / waktu habis.`, 'Mulai Ujian')) return;
+  el.classList.add('loading');
   try {
-    const r = await API.call('p.coba.sesi', { lead_id: c.lead_id, sesi: '午後' });
-    if (!r.soal.length) { el.classList.remove('loading'); return toast('Soal sesi 午後 belum tersedia.', 'warn'); }
-    Object.assign(c, { step: 'sesi', sesi: '午後', soal: r.soal, idx: 0, akhir: Date.now() + r.menit * 60000 });
-    cobaJalankanTimer(); render(true);
+    const key = sesi + '_' + mode;
+    if (!COBA_SOAL[key]) COBA_SOAL[key] = (await API.call('p.coba.sesi', { lead_id: c.lead_id, sesi, mode }, { timeout: 60000 })).soal || [];
+    const soal = COBA_SOAL[key];
+    if (!soal.length) { el.classList.remove('loading'); return toast('Sesi ini belum berisi soal.', 'warn'); }
+    const now = Date.now();
+    S.quiz = { coba: true, lead_id: c.lead_id, paket_id: '', sesi, label, jenis: (c.paket && c.paket.jenis) || 'Coba Gratis', mode, soal, idx: 0, jawab: {}, ragu: {}, cek: {},
+      mulai: new Date(now).toISOString(), deadline: mode === 'ujian' ? now + menit * 60000 : 0 };
+    c.step = 'kerja'; simpanKuis(); render(true);
   } catch (e) { el.classList.remove('loading'); toast(e.message, 'err'); }
 };
-ACT.cobaUlang = () => { cobaHentikanTimer(); LS.del('gp_coba'); S.coba = { step: 'form' }; render(true); };
+/* Selesai mengerjakan: latihan dinilai langsung di HP, bertimer dinilai server */
+async function cobaSelesai(Q) {
+  const c = S.coba; LS.del('gp_coba_quiz');
+  const lokal = Q.mode === 'latihan' ? hitungLokal(Q) : null;
+  c.kirim = { lead_id: c.lead_id, sesi: Q.sesi, mode: Q.mode, jawaban: Q.jawab };
+  c.akhir = lokal ? Object.assign(lokal, { sesi: Q.sesi, mode: Q.mode, label: Q.label, soal: Q.soal }) : { tunggu: true, sesi: Q.sesi, mode: Q.mode, label: Q.label };
+  if (lokal) { c.nilai = c.nilai || {}; c.nilai[Q.sesi] = { skor: lokal.skor, total: lokal.total }; }
+  c.step = 'hasil'; S.quiz = null; simpanCoba(); render(true);
+  await cobaKirim();
+}
+async function cobaKirim() {
+  const c = S.coba; if (!c || !c.kirim) return;
+  try {
+    const r = await API.call('p.coba.hasil', c.kirim, { timeout: 60000, silent: true });
+    const lama = c.akhir || {};
+    c.akhir = Object.assign({ sesi: c.kirim.sesi, mode: c.kirim.mode, label: lama.label }, r, { soal: (r.pembahasan && r.pembahasan.length ? r.pembahasan : lama.soal) || [] });
+    c.nilai = c.nilai || {}; c.nilai[c.kirim.sesi] = { skor: r.skor, total: r.total };
+    c.kirim = null; simpanCoba();
+  } catch (e) {
+    if (c.akhir && c.akhir.tunggu) { c.akhir.gagal = true; toast(e.message, 'err'); }
+  }
+  if (S.route === 'coba') render(false);
+}
+ACT.cobaKirimUlang = () => { const c = S.coba; if (c.akhir) c.akhir.gagal = false; render(false); cobaKirim(); };
+function cobaHasilHTML(c) {
+  const H = c.akhir || {};
+  if (H.tunggu && H.skor === undefined) {
+    if (H.gagal) return `<div class="auth"><div class="card center"><h3>Nilai belum terkirim</h3><p class="small muted mt2">Koneksi bermasalah. Jawabanmu masih tersimpan di halaman ini.</p><button class="btn btn-primary btn-block mt4" data-act="cobaKirimUlang">Kirim ulang</button></div></div>`;
+    return `<div class="wrapx mt5"><div class="sk" style="height:260px"></div><p class="small muted center mt3">Menghitung nilai…</p></div>`;
+  }
+  const aman = (S.pub && S.pub.brand && S.pub.brand.garis_aman) || 60, p = pct(H.skor, H.total), lulus = p >= aman;
+  const per = H.per_kamoku || {}, nol = Object.keys(per).filter(k => per[k].t && !per[k].b);
+  const nilai = c.nilai || {}, sesiLain = ['午前', '午後'].find(s => s !== H.sesi && c.jumlah && c.jumlah[s] && !nilai[s]);
+  const dua = nilai['午前'] && nilai['午後'], gab = dua ? { b: nilai['午前'].skor + nilai['午後'].skor, t: nilai['午前'].total + nilai['午後'].total } : null;
+  const salah = Object.keys(H.jawaban || {}).filter(k => String(H.jawaban[k][0]) !== String(H.jawaban[k][1])).length;
+  return `<div class="wrapx" style="max-width:860px;padding:20px 16px 60px">
+    <div class="res-hero"><div class="tiny" style="letter-spacing:.1em;text-transform:uppercase;opacity:.85">Skor ${H.mode === 'ujian' ? 'Bertimer' : 'Latihan'} · ${furi(H.label || 'Coba Gratis')}</div>
+      <div class="row mt3" style="justify-content:center;gap:20px"><div><div class="score">${p}<span style="font-size:28px">%</span></div><div class="small" style="opacity:.85">${H.skor} benar dari ${H.total} soal · garis aman ${aman}%</div></div>${lulus ? stamp('lg') : ''}</div>
+      ${dua ? `<div class="row wrap mt3" style="justify-content:center;gap:10px"><span class="chip" style="background:rgba(255,255,255,.15);color:#fff">午前 ${nilai['午前'].skor}/${nilai['午前'].total}</span><span class="chip" style="background:rgba(255,255,255,.15);color:#fff">午後 ${nilai['午後'].skor}/${nilai['午後'].total}</span><span class="chip" style="background:#fff;color:var(--c-primary)">Total ${gab.b}/${gab.t} · ${pct(gab.b, gab.t)}%</span></div>` : ''}
+      <p class="mt3">${lulus ? `Hebat! Di atas garis aman ${aman}%. Asah terus dengan TRIK JITU supaya makin yakin 合格 🎉` : `Garis aman ${aman}%. Tidak apa-apa! Dengan Alur Belajar & TRIK JITU, nilaimu pasti naik 💪`}</p></div>
+    ${nol.length ? `<div class="card row mt3" style="border-left:4px solid var(--c-bad)">${ic('warning', 'fill')}<div class="small"><b>Peringatan nilai 0:</b> <span class="jp">${nol.map(esc).join('、')}</span>. Di ujian asli, nilai 0 di satu kelompok 科目 = tidak lulus!</div></div>` : ''}
+    ${Object.keys(per).length ? `<div class="card mt3"><h3 class="mb3">Nilai per 科目</h3>${hbars(per, aman)}</div>` : ''}
+    <div class="grid g3 mt3" style="gap:8px">${H.soal && H.soal.length ? `<button class="btn btn-primary" data-act="cobaBahas">${ic('menu_book')} Lihat pembahasan${salah ? ` (${salah} salah)` : ''}</button>` : ''}
+      ${sesiLain ? `<button class="btn btn-red" data-act="cobaMulai" data-sesi="${sesiLain}" data-mode="${H.mode}">${ic('arrow_forward')} Lanjut sesi ${sesiLain}</button>` : ''}
+      <button class="btn btn-light" data-act="cobaPilih">Kembali ke pilihan sesi</button></div>
+    ${c.pdf ? `<a class="btn btn-light btn-block mt3" href="${esc(c.pdf)}" target="_blank" rel="noopener">${ic('download')} Unduh PDF simulasi</a>` : ''}
+    <div class="band-coba mt5"><div><h3>Mau semua 13 paket soal + 模擬試験 + kelas Zoom?</h3><p class="small muted">Lanjutkan belajar terarah sampai hari ujian.</p></div><button class="btn btn-primary" data-act="ke" data-to="paket">Lihat Paket</button></div></div>`;
+}
+ACT.cobaBahas = () => {
+  const c = S.coba, H = c.akhir || {}, jaw = {};
+  Object.keys(H.jawaban || {}).forEach(k => { if (H.jawaban[k][0] !== '') jaw[k] = H.jawaban[k][0]; });
+  S.quiz = { coba: true, mode: 'review', label: H.label || 'Pembahasan', jenis: 'Pembahasan', soal: H.soal, idx: 0, jawab: jaw, ragu: {}, cek: {} };
+  c.step = 'kerja'; render(true);
+};
+ACT.cobaKeHasil = () => { S.quiz = null; S.coba.step = 'hasil'; render(true); };
+ACT.cobaPilih = () => { S.quiz = null; S.coba.step = 'pilih'; render(true); };
+ACT.cobaUlang = () => { LS.del('gp_coba'); LS.del('gp_coba_quiz'); Object.keys(COBA_SOAL).forEach(k => delete COBA_SOAL[k]); S.quiz = null; S.coba = { step: 'form' }; render(true); };
+AFTER.coba = () => { if (S.coba && S.coba.step === 'kerja') kuisTimer('coba'); };
 
 /* ---------- Daftar ---------- */
 R.daftar = p => {
@@ -1638,7 +1660,6 @@ function trikHTML(q) {
   </section>`;
 }
 ACT.terjemah = () => {
-  if (S.route === 'coba') { S.coba.terjemah = !S.coba.terjemah; render(false); return; }
   const t = tgGet('soal'); t.terj = !t.terj; LS.set('gp_tg_soal', t); render(false);
 };
 
@@ -1767,7 +1788,7 @@ function mulaiLatihanBebas(soal, label, tag) {
   S.quiz = { paket_id: '', tag, label, jenis: 'latihan', mode: 'latihan', soal, idx: 0, jawab: {}, ragu: {}, cek: {}, terjemah: !!LS.get('gp_terjemah'), mulai: new Date().toISOString(), deadline: 0 };
   simpanKuis(); go('m/kuis');
 }
-function simpanKuis() { if (S.quiz) LS.set('gp_quiz', S.quiz); }
+function simpanKuis() { if (S.quiz && !(S.quiz.coba && S.quiz.mode === 'review')) LS.set(S.quiz.coba ? 'gp_coba_quiz' : 'gp_quiz', S.quiz); }
 
 /* Nomor asli soal (kolom nomor) dipakai bila semua soal dari satu paket; latihan campuran tetap 1,2,3 */
 function pakaiNomor(list) { return !!(list && list.length && list.every(s => s.nomor && s.paket_soal_id === list[0].paket_soal_id)); }
@@ -1777,8 +1798,12 @@ function rentangNo(list, pn) { if (!pn) return '1–' + list.length; const a = l
 /* ---------- Layar kuis ---------- */
 let _qTimer = null, _qSave = null;
 R['m/kuis'] = () => {
-  const Q = S.quiz; if (!Q) { setTimeout(() => go('m/soal', {}, { replace: true }), 0); return ''; }
+  const Q = S.quiz; if (!Q || Q.coba) { setTimeout(() => go('m/soal', {}, { replace: true }), 0); return ''; }
   S.ui.title = plainJP(Q.label);
+  return kuisHTML(Q);
+};
+/* Layar mengerjakan soal: dipakai Bank Soal member dan Coba Gratis (Q.coba) */
+function kuisHTML(Q) {
   const q = Q.soal[Q.idx], n = Q.soal.length, ujian = Q.mode === 'ujian', review = Q.mode === 'review';
   const sudah = review || (!ujian && Q.cek[q.id]);
   const terj = tgGet('soal').terj;
@@ -1790,33 +1815,34 @@ R['m/kuis'] = () => {
   const side = `<div class="col gap3">${sudah ? trikHTML(q) || '<div class="card small muted">TRIK JITU untuk soal ini belum tersedia.</div>' : ''}
     <div class="card col gap3 ${sudah ? 'only-d' : ''}"><div class="row-b"><b class="small">Navigasi Cepat (${rentangNo(Q.soal, pn)})</b>${ujian ? '' : `<span class="tiny muted">${Object.keys(Q.cek).length}/${n} dibahas</span>`}</div>${nav}
       ${review ? '' : `<button class="btn ${ujian ? 'btn-red' : 'btn-primary'} btn-block" data-act="selesaiKuis">${ic('flag')} ${ujian ? 'Selesai & Kumpulkan' : 'Selesai Latihan'}</button>`}</div></div>`;
-  return `<div class="${tgCls('soal')}">${togBar('soal')}${top}<div class="qwrap"><div class="col gap3">${soalHTML(q, { pilih: Q.jawab[q.id], tampilKunci: sudah, terjemah: terj, nomor: noSoal(Q.soal, Q.idx, pn), navBantu: true })}</div>${side}</div>
+  return `<div class="${tgCls('soal')}">${togBar('soal')}${top}<div class="qwrap"><div class="col gap3">${soalHTML(q, { pilih: Q.jawab[q.id], tampilKunci: sudah, terjemah: terj, nomor: noSoal(Q.soal, Q.idx, pn), navBantu: true, noLapor: !!Q.coba })}</div>${side}</div>
     <div class="qbar"><button class="btn btn-light" data-act="qNav" data-d="-1" ${Q.idx === 0 ? 'disabled' : ''}>${ic('arrow_back')}<span class="only-d">Sebelumnya</span></button>
       <button class="btn btn-light only-m" data-act="daftarSoal">${ic('grid_view')} Daftar Soal</button>
-      ${Q.idx < n - 1 ? `<button class="btn btn-primary" data-act="qNav" data-d="1"><span>Berikutnya</span>${ic('arrow_forward')}</button>` : review ? `<button class="btn btn-primary" data-act="back">Selesai ${ic('check')}</button>` : `<button class="btn ${ujian ? 'btn-red' : 'btn-primary'}" data-act="selesaiKuis">Selesai ${ic('flag')}</button>`}</div></div>`;
-};
-AFTER['m/kuis'] = () => {
+      ${Q.idx < n - 1 ? `<button class="btn btn-primary" data-act="qNav" data-d="1"><span>Berikutnya</span>${ic('arrow_forward')}</button>` : review ? `<button class="btn btn-primary" data-act="${Q.coba ? 'cobaKeHasil' : 'back'}">Selesai ${ic('check')}</button>` : `<button class="btn ${ujian ? 'btn-red' : 'btn-primary'}" data-act="selesaiKuis">Selesai ${ic('flag')}</button>`}</div></div>`;
+}
+AFTER['m/kuis'] = () => kuisTimer('m/kuis');
+function kuisTimer(rute) {
   const Q = S.quiz; clearInterval(_qTimer); clearTimeout(_qSave);
   if (!Q || Q.mode !== 'ujian') return;
   const upd = () => {
-    if (S.route !== 'm/kuis' || !S.quiz || S.quiz.selesai) { clearInterval(_qTimer); return; }
+    if (S.route !== rute || !S.quiz || S.quiz.selesai) { clearInterval(_qTimer); return; }
     const s = Math.max(0, Math.floor((Q.deadline - Date.now()) / 1000)), el = $('#qTimer');
     if (el) { el.querySelector('span:last-child').textContent = `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; el.classList.toggle('low', s < 300); }
     if (s <= 0) { clearInterval(_qTimer); toast('Waktu habis! Jawaban dikumpulkan otomatis.', 'warn', 5000); selesaiKuis(true); }
   };
   upd(); _qTimer = setInterval(upd, 1000);
   // simpan sementara ke server tiap ±3 menit (jeda acak agar tidak serentak)
+  if (Q.coba) return; // Coba Gratis: jawaban hanya disimpan di HP sampai selesai
   const auto = () => { _qSave = setTimeout(() => { if (S.quiz && S.quiz.mode === 'ujian' && !S.quiz.selesai) { API.call('m.ujian.simpan', { paket_id: Q.paket_id, sesi: Q.sesi || '', jawaban: Q.jawab, ragu: Q.ragu, sisa: Math.floor((Q.deadline - Date.now()) / 1000) }, { silent: true }).catch(() => { }); auto(); } }, 180000 + Math.random() * 30000); };
   auto();
-};
+}
 ACT.jawab = el => {
   const Q = S.quiz;
-  if (S.route === 'coba') { S.coba.jawab[S.coba.soal[S.coba.idx].id] = el.dataset.v; render(false); if (S.coba.idx < S.coba.soal.length - 1) setTimeout(() => { S.coba.idx++; render(true); }, 220); return; }
   if (!Q || Q.mode === 'review') return;
   const q = Q.soal[Q.idx];
   if (Q.mode === 'latihan' && Q.cek[q.id]) return;
   Q.jawab[q.id] = el.dataset.v;
-  if (Q.mode === 'latihan') { Q.cek[q.id] = 1; catatAktivitas(); }
+  if (Q.mode === 'latihan') { Q.cek[q.id] = 1; if (!Q.coba) catatAktivitas(); }
   simpanKuis(); render(false);
 };
 ACT.qNav = el => { const Q = S.quiz; Q.idx = Math.max(0, Math.min(Q.soal.length - 1, Q.idx + num(el.dataset.d))); simpanKuis(); render(true); };
@@ -1830,6 +1856,7 @@ async function selesaiKuis(paksa) {
   const belum = Q.soal.filter(s => Q.jawab[s.id] === undefined).length, ragu = Object.keys(Q.ragu).length;
   if (!paksa && !await confirmBox(`${belum ? `Masih ada <b>${belum}</b> soal belum dijawab. ` : 'Semua soal sudah dijawab. '}${ragu ? `Ada <b>${ragu}</b> soal ditandai ragu-ragu. ` : ''}Kumpulkan sekarang?`, 'Kumpulkan')) return;
   Q.selesai = true; clearInterval(_qTimer); clearTimeout(_qSave);
+  if (Q.coba) return cobaSelesai(Q);
   const payload = { paket_id: Q.paket_id, sesi: Q.sesi || '', jawaban: Q.jawab, mulai: Q.mulai, mode: Q.mode, jenis: Q.jenis === '模擬試験' ? '模擬試験' : 'latihan', label: Q.tag || '', ids: (Q.paket_id && !Q.sesi) ? [] : Q.soal.map(s => s.id) };
   LS.del('gp_quiz');
   // hasil lokal (instan) — server menghitung ulang dari kunci asli
