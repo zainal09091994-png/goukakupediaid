@@ -2,7 +2,7 @@
  * - Aset aplikasi: network-first (selalu ambil yang terbaru; cache hanya saat offline)
  * - API Apps Script: SELALU jaringan (tidak pernah di-cache)
  * - Font & pustaka CDN: cache-first */
-const VER = 'gp-netfirst-2';
+const VER = 'gp-netfirst-3';
 const CORE = ['./', './index.html', './css/style.css?v=m3navy01', './js/config.js?v=m3navy01', './js/app.js?v=m3navy01', './manifest.json', './favicon.png', './logo.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VER).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
