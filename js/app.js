@@ -1954,13 +1954,14 @@ ACT.unduhMateri = async el => {
 
 /* ---------- Ambil soal (cache memori + localStorage untuk mode latihan) ---------- */
 const SOAL_MEM = {};
+const SOAL_V = 2; /* naikkan angka ini bila isi soal dari server berubah: cache soal lama di HP siswa diabaikan */
 async function ambilSoal(paketId, mode, silent, sesi = '') {
   const key = 'gp_soal_' + paketId + '_' + mode + (sesi ? '_' + sesi : '');
   if (SOAL_MEM[key]) return SOAL_MEM[key];
   const c = LS.get(key);
-  if (c && Date.now() - c.t < 6 * 3600000) { SOAL_MEM[key] = c.d; return c.d; }
+  if (c && c.v === SOAL_V && Date.now() - c.t < 6 * 3600000) { SOAL_MEM[key] = c.d; return c.d; }
   const d = await API.call('m.soal.ambil', { paket_id: paketId, mode, sesi }, { silent });
-  SOAL_MEM[key] = d; if (mode === 'latihan') LS.set(key, { t: Date.now(), d });
+  SOAL_MEM[key] = d; if (mode === 'latihan') LS.set(key, { t: Date.now(), v: SOAL_V, d });
   return d;
 }
 ACT.mulai = el => {
