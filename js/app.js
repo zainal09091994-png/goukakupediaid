@@ -42,8 +42,8 @@ function toDate(v) {
 }
 /* Tampilkan waktu di zona tertentu (offset jam) tanpa bergantung zona HP */
 function inTZ(d, off) { const t = d.getTime() + d.getTimezoneOffset() * 60000 + off * 3600000; return new Date(t); }
-function fTgl(v, off = CFG.JST_OFFSET) { const d0 = toDate(v); if (!d0) return '-'; const d = inTZ(d0, off); return `${d.getDate()} ${BLN[d.getMonth()]} ${d.getFullYear()}`; }
-function fJam(v, off) { const d0 = toDate(v); if (!d0) return '-'; const d = inTZ(d0, off); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+function fTgl(v, off) { if (typeof off !== 'number') off = CFG.JST_OFFSET; const d0 = toDate(v); if (!d0) return '-'; const d = inTZ(d0, off); return `${d.getDate()} ${BLN[d.getMonth()]} ${d.getFullYear()}`; }
+function fJam(v, off) { if (typeof off !== 'number') off = CFG.JST_OFFSET; const d0 = toDate(v); if (!d0) return '-'; const d = inTZ(d0, off); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
 function fWaktu(v) { const d0 = toDate(v); if (!d0) return '-'; const d = inTZ(d0, CFG.JST_OFFSET); return `${HARI[d.getDay()]}, ${d.getDate()} ${BLN[d.getMonth()]} ${d.getFullYear()} · ${fJam(v, CFG.WIB_OFFSET)} WIB / ${fJam(v, CFG.JST_OFFSET)} JST`; }
 function fRel(v) {
   const d = toDate(v); if (!d) return '-'; const s = (Date.now() - d) / 1000;
@@ -471,7 +471,7 @@ function cdFase(h) {
   return 'Masih panjang, tapi yang konsisten pasti menang. Sedikit demi sedikit tiap hari!';
 }
 function cdIsi(j) {
-  const h = Math.max(0, sisaHari(j.tanggal) || 0), kilat = h <= 120, iso = String(j.tanggal).length <= 10 ? j.tanggal + 'T09:30:00+09:00' : j.tanggal;
+  const h = Math.max(0, sisaHari(j.tanggal) || 0), kilat = h <= 120, iso = String(j.tanggal).length <= 10 ? j.tanggal + 'T10:00:00+09:00' : j.tanggal;
   const C = 326.7, off = C * Math.min(h, 730) / 730;
   return `<div class="cd-mid"><div class="cd-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="cdEmas" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD27A"/><stop offset="1" stop-color="#F5A623"/></linearGradient></defs><circle class="trk" cx="60" cy="60" r="52" fill="none" stroke-width="10"/><circle class="val" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-dasharray="${C}" stroke-dashoffset="${off.toFixed(1)}"/></svg>
       <div class="isi"><b>${h}</b><span>hari lagi</span></div></div>
@@ -498,7 +498,7 @@ ACT.cdPilih = el => {
 /* Hitung mundur kecil di bagian penutup */
 function hitungMundurDepan(P) {
   const L = jadwalDepan(P); if (!L.length) return '';
-  return `<div class="cd-mini-g">${L.map(j => `<div class="cd-mini"><div class="t jp">${esc(j.nama)}</div>${cdBox(String(j.tanggal).length <= 10 ? j.tanggal + 'T09:30:00+09:00' : j.tanggal, true)}</div>`).join('')}</div>`;
+  return `<div class="cd-mini-g">${L.map(j => `<div class="cd-mini"><div class="t jp">${esc(j.nama)}</div>${cdBox(String(j.tanggal).length <= 10 ? j.tanggal + 'T10:00:00+09:00' : j.tanggal, true)}</div>`).join('')}</div>`;
 }
 /* Baris alumni: muncul otomatis bila Bukti Lulus berisi minimal 3 data */
 function alumniStrip(P) {
