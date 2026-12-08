@@ -578,3 +578,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
   .mst-val{font-size:22px}
 }
 @media(prefers-reduced-motion:reduce){.mst,.mst:hover{transition:none;transform:none}}
+
+/* ==========================================================================
+   COBA GRATIS seperti Bank Soal (Des 2026): layar soal di halaman publik
+   ========================================================================== */
+.pub-kuis .q-top{top:var(--top-h)}
+@media(min-width:1024px){.pub-kuis .qbar{left:24px;right:24px;bottom:16px;max-width:1100px;margin:0 auto;border-radius:var(--r)}}
+#pub:has(.pub-kuis) ~ .fab-wa{display:none}
