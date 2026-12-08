@@ -647,7 +647,7 @@ async function cobaSelesai(Q) {
   const lokal = Q.mode === 'latihan' ? hitungLokal(Q) : null;
   c.kirim = { lead_id: c.lead_id, sesi: Q.sesi, mode: Q.mode, jawaban: Q.jawab };
   c.akhir = lokal ? Object.assign(lokal, { sesi: Q.sesi, mode: Q.mode, label: Q.label, soal: Q.soal }) : { tunggu: true, sesi: Q.sesi, mode: Q.mode, label: Q.label };
-  if (lokal) { c.nilai = c.nilai || {}; c.nilai[Q.sesi] = { skor: lokal.skor, total: lokal.total }; }
+  if (lokal) { c.nilai = c.nilai || {}; c.nilai[Q.sesi] = { skor: lokal.skor, total: lokal.total, per: lokal.per_kamoku }; }
   c.step = 'hasil'; S.quiz = null; simpanCoba(); render(true);
   await cobaKirim();
 }
@@ -656,8 +656,8 @@ async function cobaKirim() {
   try {
     const r = await API.call('p.coba.hasil', c.kirim, { timeout: 60000, silent: true });
     const lama = c.akhir || {};
-    c.akhir = Object.assign({ sesi: c.kirim.sesi, mode: c.kirim.mode, label: lama.label }, r, { soal: (r.pembahasan && r.pembahasan.length ? r.pembahasan : lama.soal) || [] });
-    c.nilai = c.nilai || {}; c.nilai[c.kirim.sesi] = { skor: r.skor, total: r.total };
+    c.akhir = Object.assign({ label: lama.label }, r, { sesi: c.kirim.sesi, mode: c.kirim.mode, soal: (r.pembahasan && r.pembahasan.length ? r.pembahasan : lama.soal) || [] });
+    c.nilai = c.nilai || {}; c.nilai[c.kirim.sesi] = { skor: r.skor, total: r.total, per: r.per_kamoku || {} };
     c.kirim = null; simpanCoba();
   } catch (e) {
     if (c.akhir && c.akhir.tunggu) { c.akhir.gagal = true; toast(e.message, 'err'); }
@@ -671,23 +671,16 @@ function cobaHasilHTML(c) {
     if (H.gagal) return `<div class="auth"><div class="card center"><h3>Nilai belum terkirim</h3><p class="small muted mt2">Koneksi bermasalah. Jawabanmu masih tersimpan di halaman ini.</p><button class="btn btn-primary btn-block mt4" data-act="cobaKirimUlang">Kirim ulang</button></div></div>`;
     return `<div class="wrapx mt5"><div class="sk" style="height:260px"></div><p class="small muted center mt3">Menghitung nilai…</p></div>`;
   }
-  const aman = (S.pub && S.pub.brand && S.pub.brand.garis_aman) || 60, p = pct(H.skor, H.total), lulus = p >= aman;
-  const per = H.per_kamoku || {}, nol = Object.keys(per).filter(k => per[k].t && !per[k].b);
-  const nilai = c.nilai || {}, sesiLain = ['午前', '午後'].find(s => s !== H.sesi && c.jumlah && c.jumlah[s] && !nilai[s]);
-  const dua = nilai['午前'] && nilai['午後'], gab = dua ? { b: nilai['午前'].skor + nilai['午後'].skor, t: nilai['午前'].total + nilai['午後'].total } : null;
+  const g = garisNilai(), nilai = c.nilai || {}, lain = H.sesi === '午前' ? '午後' : '午前', m = nilai[lain];
   const salah = Object.keys(H.jawaban || {}).filter(k => String(H.jawaban[k][0]) !== String(H.jawaban[k][1])).length;
-  return `<div class="wrapx" style="max-width:860px;padding:20px 16px 60px">
-    <div class="res-hero"><div class="tiny" style="letter-spacing:.1em;text-transform:uppercase;opacity:.85">Skor ${H.mode === 'ujian' ? 'Bertimer' : 'Latihan'} · ${furi(H.label || 'Coba Gratis')}</div>
-      <div class="row mt3" style="justify-content:center;gap:20px"><div><div class="score">${p}<span style="font-size:28px">%</span></div><div class="small" style="opacity:.85">${H.skor} benar dari ${H.total} soal · garis aman ${aman}%</div></div>${lulus ? stamp('lg') : ''}</div>
-      ${dua ? `<div class="row wrap mt3" style="justify-content:center;gap:10px"><span class="chip" style="background:rgba(255,255,255,.15);color:#fff">午前 ${nilai['午前'].skor}/${nilai['午前'].total}</span><span class="chip" style="background:rgba(255,255,255,.15);color:#fff">午後 ${nilai['午後'].skor}/${nilai['午後'].total}</span><span class="chip" style="background:#fff;color:var(--c-primary)">Total ${gab.b}/${gab.t} · ${pct(gab.b, gab.t)}%</span></div>` : ''}
-      <p class="mt3">${lulus ? `Hebat! Di atas garis aman ${aman}%. Asah terus dengan TRIK JITU supaya makin yakin 合格 🎉` : `Garis aman ${aman}%. Tidak apa-apa! Dengan Alur Belajar & TRIK JITU, nilaimu pasti naik 💪`}</p></div>
-    ${nol.length ? `<div class="card row mt3" style="border-left:4px solid var(--c-bad)">${ic('warning', 'fill')}<div class="small"><b>Peringatan nilai 0:</b> <span class="jp">${nol.map(esc).join('、')}</span>. Di ujian asli, nilai 0 di satu kelompok 科目 = tidak lulus!</div></div>` : ''}
-    ${Object.keys(per).length ? `<div class="card mt3"><h3 class="mb3">Nilai per 科目</h3>${hbars(per, aman)}</div>` : ''}
-    <div class="grid g3 mt3" style="gap:8px">${H.soal && H.soal.length ? `<button class="btn btn-primary" data-act="cobaBahas">${ic('menu_book')} Lihat pembahasan${salah ? ` (${salah} salah)` : ''}</button>` : ''}
-      ${sesiLain ? `<button class="btn btn-red" data-act="cobaMulai" data-sesi="${sesiLain}" data-mode="${H.mode}">${ic('arrow_forward')} Lanjut sesi ${sesiLain}</button>` : ''}
-      <button class="btn btn-light" data-act="cobaPilih">Kembali ke pilihan sesi</button></div>
-    ${c.pdf ? `<a class="btn btn-light btn-block mt3" href="${esc(c.pdf)}" target="_blank" rel="noopener">${ic('download')} Unduh PDF simulasi</a>` : ''}
-    <div class="band-coba mt5"><div><h3>Mau semua 13 paket soal + 模擬試験 + kelas Zoom?</h3><p class="small muted">Lanjutkan belajar terarah sampai hari ujian.</p></div><button class="btn btn-primary" data-act="ke" data-to="paket">Lihat Paket</button></div></div>`;
+  const band = `<div class="band-coba"><div><h3>Mau semua 13 paket soal + 模擬試験 + kelas Zoom?</h3><p class="small muted">Simpan nilaimu dan belajar terarah sampai hari ujian.</p></div><button class="btn btn-primary" data-act="ke" data-to="paket">Lihat Paket</button></div>`;
+  return `<div class="wrapx" style="max-width:900px;padding:20px 16px 60px">${hasilSesiHTML({ label: H.label, sesi: H.sesi, per: H.per_kamoku || {}, skor: H.skor, total: H.total, L: g.L, T: g.T, nAwal: num(c.jumlah && c.jumlah['午前']) || 60,
+    mitra: m && m.per ? { per: m.per, skor: m.skor, total: m.total } : null,
+    catatan: (c.pdf ? `<a class="btn btn-light btn-block" href="${esc(c.pdf)}" target="_blank" rel="noopener">${ic('download')} Unduh PDF simulasi</a>` : '') + band,
+    aksi: {
+      lanjut: !(m && m.per) && c.jumlah && c.jumlah[lain] ? `<button class="btn btn-red" data-act="cobaMulai" data-sesi="${lain}" data-mode="${H.mode === 'ujian' ? 'ujian' : 'latihan'}">${H.sesi === '午前' ? `Lanjut ke 午後 (mulai No. ${(num(c.jumlah['午前']) || H.total) + 1})` : `Kerjakan 午前 (No. 1–${num(c.jumlah['午前']) || 60})`} ${ic('arrow_forward')}</button>` : '',
+      bahas: H.soal && H.soal.length ? `<button class="btn btn-light" data-act="cobaBahas">${ic('menu_book')} Lihat pembahasan ${H.sesi}${salah ? ` (${salah} salah)` : ''}</button>` : '',
+      kembali: `<button class="btn btn-ghost" data-act="cobaPilih">Kembali ke pilihan sesi</button>` } })}</div>`;
 }
 ACT.cobaBahas = () => {
   const c = S.coba, H = c.akhir || {}, jaw = {};
@@ -1862,7 +1855,7 @@ async function selesaiKuis(paksa) {
   // hasil lokal (instan) — server menghitung ulang dari kunci asli
   const lokal = hitungLokal(Q);
   if (Q.mode === 'latihan') {
-    S.hasil = Object.assign(lokal, { label: Q.label, soal: Q.soal, garis_aman: S.boot.garis_aman });
+    S.hasil = Object.assign(lokal, { label: Q.label, soal: Q.soal, garis_aman: S.boot.garis_aman, sesi: Q.sesi || '', paket_id: Q.paket_id, mode: Q.mode });
     tambahHasilLokal(Q, lokal); go('m/hasil', {}, { replace: true });
     API.call('m.ujian.selesai', payload, { silent: true }).then(() => muatBoot(true)).catch(() => antrekanHasil(payload));
     return;
@@ -1870,7 +1863,7 @@ async function selesaiKuis(paksa) {
   loading(true);
   try {
     const r = await API.call('m.ujian.selesai', payload, { silent: true, timeout: 60000 });
-    S.hasil = Object.assign(r, { label: Q.label, soal: r.pembahasan || null });
+    S.hasil = Object.assign(r, { label: Q.label, soal: r.pembahasan || null, sesi: Q.sesi || '', paket_id: Q.paket_id, mode: Q.mode });
     tambahHasilLokal(Q, r); go('m/hasil', {}, { replace: true, force: true }); muatBoot(true);
   } catch (e) {
     antrekanHasil(payload);
@@ -1892,10 +1885,114 @@ function tambahHasilLokal(Q, r) {
 }
 
 /* ---------- Hasil ---------- */
+/* ==========================================================================
+ * HASIL PER SESI 午前 / 午後 + NILAI AKHIR (Pembaruan 1, Des 2026)
+ * Dipakai Bank Soal member (m/hasil) dan Coba Gratis.
+ * Sesi hasil lama dikenali dari 科目-nya: 午前 = Aパート, 午後 = Bパート + Cパート.
+ * ========================================================================== */
+const PART_KAM = {
+  A: ['人間の尊厳と自立', '介護の基本', '社会の理解', '人間関係とコミュニケーション', 'コミュニケーション技術', '生活支援技術'],
+  B: ['こころとからだのしくみ', '発達と老化の理解', '認知症の理解', '障害の理解', '医療的ケア'],
+  C: ['介護過程', '総合問題']
+};
+const GRUP11 = [['①', '人間の尊厳と自立・介護の基本', ['人間の尊厳と自立', '介護の基本']], ['②', '社会の理解', ['社会の理解']], ['③', '人間関係・コミュニケーション技術', ['人間関係とコミュニケーション', 'コミュニケーション技術']],
+  ['④', '生活支援技術', ['生活支援技術']], ['⑤', 'こころとからだのしくみ', ['こころとからだのしくみ']], ['⑥', '発達と老化の理解', ['発達と老化の理解']], ['⑦', '認知症の理解', ['認知症の理解']],
+  ['⑧', '障害の理解', ['障害の理解']], ['⑨', '医療的ケア', ['医療的ケア']], ['⑩', '介護過程', ['介護過程']], ['⑪', '総合問題', ['総合問題']]];
+function sesiDariPer(per) {
+  const ks = Object.keys(per || {}).filter(k => per[k] && num(per[k].t));
+  if (!ks.length) return '';
+  if (ks.every(k => PART_KAM.A.includes(k))) return '午前';
+  if (ks.every(k => PART_KAM.B.includes(k) || PART_KAM.C.includes(k))) return '午後';
+  return '';
+}
+function gabungPer(...list) { const o = {}; list.forEach(per => Object.keys(per || {}).forEach(k => { o[k] = o[k] || { b: 0, t: 0 }; o[k].b += num(per[k].b); o[k].t += num(per[k].t); })); return o; }
+function hsJml(per, ks) { let b = 0, t = 0; (ks || Object.keys(per)).forEach(k => { if (per[k]) { b += num(per[k].b); t += num(per[k].t); } }); return [b, t]; }
+function hsBar(p, L, T, terang) {
+  return `<div class="hs-barbox"><div class="hs-track ${terang ? 'terang' : ''}"><i style="width:${Math.max(p, 1)}%"></i></div><span class="hs-g g1" style="left:${L}%"></span><span class="hs-g g2" style="left:${T}%"></span></div>`;
+}
+function hsLegend(L, T, terang) { return `<div class="hs-legend ${terang ? 'terang' : ''}"><span><i class="g1"></i>Lulus resmi ${L}%</span><span><i class="g2"></i>Target aman ${T}%</span></div>`; }
+function hsLangkah(arr) { return `<div class="hs-alur">${arr.map((x, i) => `${i ? ic('arrow_forward') : ''}<span class="hs-step ${x[1]}">${x[1] === 'done' ? ic('check') : ''}${x[0]}</span>`).join('')}</div>`; }
+function hsKam(per, sesiLabel, L, T) {
+  const ix = k => { const i = MAT_KAMOKU.indexOf(k); return i < 0 ? 99 : i; }, urut = Object.keys(per).sort((a, b) => ix(a) - ix(b));
+  return urut.map(k => { const x = per[k], p = pct(x.b, x.t), nol = !x.b;
+    return `<div class="hs-kam ${nol ? 'nol' : ''}"><div class="nama jp">${esc(k)}${sesiLabel ? `<small>${sesiLabel(k)}</small>` : ''}</div>${hsBar(p, L, T)}<div class="nilai">${nol ? 'Belum' : p + '%'}<small>${x.b} / ${x.t}</small></div></div>`; }).join('');
+}
+function hsPart(nama, sesi, per, L, T) {
+  const [b, t] = hsJml(per, PART_KAM[nama]); if (!t) return '';
+  const nol = GRUP11.some(g => PART_KAM[nama].includes(g[2][0]) && hsJml(per, g[2])[1] && !hsJml(per, g[2])[0]);
+  const p = pct(b, t), ok = p >= L && !nol;
+  return `<div class="hs-part"><div class="row-b"><span class="chip pale">${nama}パート · ${sesi}</span><span class="chip ${ok ? 'ok">Lulus bagian' : 'red">Belum lulus bagian'}</span></div><b class="n">${b} <small>/ ${t} · ${p}%</small></b>${hsBar(p, L, T)}</div>`;
+}
+function hsGrup(per) {
+  return `<div class="hs-grup">${GRUP11.map(g => { const [b, t] = hsJml(per, g[2]), nol = !b;
+    return `<div class="g ${nol ? 'nol' : ''}">${nol ? '<span class="no">!</span>' : `<span class="ok">${ic('check')}</span>`}<div class="jp">${g[0]} ${g[1]}<small>${b} / ${t}${nol ? ' · nilai 0' : ''}</small></div></div>`; }).join('')}</div>`;
+}
+function hsKonfeti() { const w = ['#C2090A', '#F5A623', '#0351E2', '#16A34A', '#74D1FA']; let h = '<div class="hs-konfeti" aria-hidden="true">'; for (let i = 0; i < 18; i++) h += `<i style="left:${4 + i * 5.3}%;background:${w[i % 5]};animation-delay:${(i % 6) * 0.45}s"></i>`; return h + '</div>'; }
+/* o = { label, sesi, per, skor, total, mitra:{per,skor,total}|null, L, T, nAwal (jumlah 午前), aksi:{lanjut, bahas, ulang, kembali}, fokusBtn(k), catatan } */
+function hasilSesiHTML(o) {
+  const L = o.L || 60, T = o.T || 80, A = o.aksi || {};
+  o.label = String(o.label || '').replace(/\s*·\s*Sesi\s.*$/, '');
+  const kamNama = s => PART_KAM.A.includes(s) ? '午前' : '午後';
+  // ---- nilai akhir (午前 + 午後) ----
+  if (o.mitra) {
+    const pagi = o.sesi === '午前' ? o : o.mitra, sore = o.sesi === '午前' ? o.mitra : o;
+    const per = gabungPer(pagi.per, sore.per), b = num(pagi.skor) + num(sore.skor), t = num(pagi.total) + num(sore.total), p = pct(b, t);
+    const adaNol = GRUP11.some(g => hsJml(per, g[2])[1] && !hsJml(per, g[2])[0]);
+    const lulus = p >= L && !adaNol, aman = Math.ceil(t * T / 100), resmi = Math.ceil(t * L / 100);
+    const lemah = Object.keys(per).filter(k => per[k].t).sort((x, y) => per[x].b / per[x].t - per[y].b / per[y].t).slice(0, 3);
+    return `<div class="hs col gap4">${hsLangkah([['午前 ' + pagi.skor + ' / ' + pagi.total, 'done'], ['午後 ' + sore.skor + ' / ' + sore.total, 'done'], ['Nilai akhir', 'now']])}
+      ${lulus ? `<div class="hs-ucapan hs-lulus">${hsKonfeti()}<div class="hs-stamp"><b>合格</b><small>GOUKAKU</small></div><div style="position:relative"><h2>Selamat, kamu lulus! 合格おめでとう!</h2><p>Kerja kerasmu terbayar. Kamu sudah melewati garis lulus resmi dan semua kelompok 科目 punya nilai. Pertahankan ritme ini sampai hari ujian, dan terus naikkan nilaimu menuju target aman ${T}%.</p><p class="ttd">Selalu semangat yaaa!!! Aku akan setia menemanimu sampai lulus... · Goukaku Pedia ID</p></div></div>`
+        : `<div class="hs-ucapan hs-semangat"><div class="hs-ikon">${ic('sentiment_satisfied')}</div><div><h2>Belum lulus kali ini, tapi kamu sudah dekat!</h2><p>Nilai latihan bukan nilai ujianmu. Justru dari latihan inilah kita tahu bagian mana yang perlu dikuatkan. Baca pembahasannya, ulangi soal yang salah, lalu coba lagi. Banyak siswa yang lulus setelah nilai latihannya naik sedikit demi sedikit.</p><p class="ttd">Jangan menyerah ya. Aku akan setia menemanimu sampai lulus... · Goukaku Pedia ID</p></div></div>`}
+      <div class="hs-hero akhir"><span class="eb jp">${furi(o.label || '')} · Hasil akhir (午前 + 午後)</span>
+        <h1>${lulus ? 'Lulus garis resmi' + (p >= T ? ' dan target aman!' : '') : resmi > b ? 'Belum lulus · kurang ' + (resmi - b) + ' soal' : 'Belum lulus · ada kelompok 科目 bernilai 0'}</h1>
+        <div class="hs-isi"><div class="hs-skor"><b>${b}</b><span>/ ${t}</span><span class="pct">${p}%</span></div><div class="ket">
+          <div class="baris"><span class="dot" style="background:${p >= L ? '#4ADE80' : '#FF8A8A'}"></span>Garis lulus resmi: ±${resmi} / ${t}${p >= L ? ' (terlewati)' : ` (kurang ${resmi - b} soal)`}</div>
+          <div class="baris"><span class="dot" style="background:${adaNol ? '#FF8A8A' : '#4ADE80'}"></span>${adaNol ? 'Ada kelompok 科目 bernilai 0' : 'Semua 11 kelompok 科目 punya nilai'}</div>
+          <div class="baris"><span class="dot" style="background:var(--c-amber)"></span>Target aman: ${aman} / ${t}${b >= aman ? ' (tercapai)' : ` (kurang ${aman - b} soal)`}</div></div></div>
+        ${hsBar(p, L, T, true)}${hsLegend(L, T, true)}</div>
+      <div class="card"><h3 class="row gap2 mb3">${ic('workspace_premium')} Hasil per パート</h3><div class="hs-parts">${hsPart('A', '午前', per, L, T)}${hsPart('B', '午後', per, L, T)}${hsPart('C', '午後', per, L, T)}</div>
+        ${lulus ? '' : '<p class="small muted mt3">Di ujian asli, bagian yang sudah lulus bisa dibebaskan di ujian berikutnya. Jadi bagian yang sudah aman tetap berarti!</p>'}</div>
+      <div class="card"><h3 class="mb1">Cek 11 kelompok 科目</h3><p class="small muted mb3">Di ujian asli, satu kelompok saja bernilai 0 berarti tidak lulus, walau totalnya tinggi.</p>${hsGrup(per)}</div>
+      ${!lulus && lemah.length ? `<div class="card"><h3 class="row gap2 mb3">${ic('target')} Fokus berikutnya: 3 科目 terlemah</h3><div class="hs-fokus">${lemah.map(k => `<div class="fk"><span class="chip red" style="align-self:flex-start">${pct(per[k].b, per[k].t)}% · ${per[k].b} / ${per[k].t}</span><b class="jp">${esc(k)}</b>${o.fokusBtn ? o.fokusBtn(k) : ''}</div>`).join('')}</div></div>` : ''}
+      <div class="card"><h3 class="mb2">Nilai per 科目 · 午前 dan 午後</h3>${hsKam(per, kamNama, L, T)}${hsLegend(L, T)}</div>
+      ${o.catatan || ''}
+      <div class="hs-aksi">${A.bahas || ''}${A.ulang || ''}${A.kembali || ''}</div></div>`;
+  }
+  // ---- hasil sementara satu sesi ----
+  const per = o.per || {}, b = num(o.skor), t = num(o.total), p = pct(b, t), resmi = Math.ceil(t * L / 100), aman = Math.ceil(t * T / 100);
+  const pagi = o.sesi === '午前';
+  const nol = Object.keys(per).filter(k => per[k].t && !per[k].b);
+  const infoNol = nol.length ? `<div class="hs-info kuning">${ic('info')}<div><b>Belum ada jawaban benar di <span class="jp">${nol.map(esc).join('、')}</span>.</b>Tenang, ujiannya baru setengah. Di ujian asli nilai 0 dihitung per kelompok 科目. Baca TRIK JITU-nya${pagi ? ' sebelum lanjut ke 午後' : ''}.</div></div>` : '';
+  return `<div class="hs col gap4">${pagi ? hsLangkah([['午前 selesai', 'done'], ['午後 (No. ' + ((o.nAwal || t) + 1) + '–)', 'now'], ['Nilai akhir', '']]) : hsLangkah([['午前 belum', ''], ['午後 ' + b + ' / ' + t, 'done'], ['Nilai akhir', '']])}
+    <div class="hs-hero"><span class="eb jp">${furi(o.label || '')} · ${pagi ? 'Hasil sementara 午前 (Aパート)' : 'Hasil 午後 (Bパート + Cパート)'}</span>
+      <h1>${pagi ? 'Setengah jalan! Ini hasil 午前 kamu.' : '午後 selesai! Tinggal satu langkah lagi.'}</h1><p>${pagi ? 'Nilai akhir keluar setelah 午後 selesai.' : 'Kerjakan 午前 supaya nilai akhirmu bisa dihitung.'}</p>
+      <div class="hs-isi"><div class="hs-skor"><b>${b}</b><span>/ ${t}</span><span class="pct">${p}%</span></div><div class="ket">
+        <div class="baris"><span class="dot" style="background:${b >= resmi ? '#4ADE80' : '#FF8A8A'}"></span>${b >= resmi ? 'Di atas' : 'Di bawah'} garis lulus resmi (${resmi} / ${t})</div>
+        <div class="baris"><span class="dot" style="background:var(--c-amber)"></span>${b >= aman ? 'Target aman tercapai' : 'Kurang ' + (aman - b) + ' soal lagi menuju target aman'} (${aman} / ${t})</div></div></div>
+      ${hsBar(p, L, T, true)}${hsLegend(L, T, true)}</div>
+    ${pagi ? infoNol : `<div class="hs-info kuning">${ic('info')}<div><b>Nilai akhir belum bisa dihitung.</b>Hasil 午後 sudah tersimpan. Setelah kamu mengerjakan 午前, nilai akhir, hasil per パート, dan cek 11 kelompok 科目 muncul otomatis.</div></div>`}
+    ${pagi ? '' : `<div class="card"><h3 class="row gap2 mb3">${ic('workspace_premium')} Hasil per パート (sementara)</h3><div class="hs-parts dua">${hsPart('B', '午後', per, L, T)}${hsPart('C', '午後', per, L, T)}</div></div>`}
+    <div class="card"><h3 class="mb2">Nilai per 科目 · ${o.sesi}</h3>${hsKam(per, null, L, T)}${hsLegend(L, T)}</div>
+    ${o.catatan || ''}
+    <div class="hs-aksi">${A.lanjut || ''}${A.bahas || ''}</div>
+    ${pagi ? '<p class="small muted center">Boleh istirahat dulu. Hasil 午前 tersimpan dan akan digabung otomatis saat 午後 selesai.</p>' : ''}
+    ${A.kembali ? `<div class="hs-aksi">${A.ulang || ''}${A.kembali}</div>` : ''}</div>`;
+}
+/* Garis: lulus resmi (GARIS_AMAN) dan target aman Goukaku (TARGET_AMAN, bawaan 80) */
+function garisNilai() {
+  const B = S.boot || {}, br = (S.pub && S.pub.brand) || {};
+  return { L: num(B.garis_aman || br.garis_aman) || 60, T: num(B.target_aman || br.target_aman) || 80 };
+}
+ACT.lanjutSesi = el => { const s = el.dataset.sesi, m = el.dataset.mode === 'ujian' ? 'ujian' : 'latihan'; mulaiPaket(el.dataset.id, m, s, m === 'ujian' ? (LS.get('gp_menit_' + s) || SESI_MENIT[s] || 0) : 0); };
+ACT.latihKam = async el => {
+  const kam = el.dataset.k;
+  try { const soal = await lengkapiKasus(await API.call('m.soal.acak', { kamoku: kam, n: 20 }) || []); if (!soal.length) return toast('Belum ada soal untuk 科目 ini', 'warn'); mulaiLatihanBebas(soal, 'Latihan ' + kam, 'acak'); } catch (e) { toast(e.message, 'err'); }
+};
 R['m/hasil'] = () => {
   const H = S.hasil; S.ui.title = 'Hasil';
   if (!H) { setTimeout(() => go('m/soal', {}, { replace: true }), 0); return ''; }
   if (H.pending) return `<div class="res-hero"><div class="score" style="font-size:40px">${ic('cloud_upload')}</div><h2 style="color:#fff" class="mt3">Jawaban tersimpan di HP</h2><p class="mt2" style="opacity:.9">Koneksi terputus. Jawabanmu akan dikirim otomatis begitu online — tidak ada yang hilang.</p><button class="btn btn-white mt4" data-act="kirimUlangHasil">Coba kirim sekarang</button></div>`;
+  if ((H.sesi === '午前' || H.sesi === '午後') && H.paket_id && S.boot) return hasilSesiMember(H);
   const p = pct(H.skor, H.total), aman = H.garis_aman || (S.boot && S.boot.garis_aman) || 60, lulus = p >= aman;
   const per = H.per_kamoku || {}, nol = Object.keys(per).filter(k => per[k].t && !per[k].b);
   const salahIds = Object.keys(H.jawaban || {}).filter(k => String(H.jawaban[k][0]) !== String(H.jawaban[k][1]));
@@ -1909,6 +2006,22 @@ R['m/hasil'] = () => {
       ${salahIds.length && H.pembahasan_boleh !== false ? `<button class="btn btn-light" data-act="ulangHasil">${ic('replay')} Ulangi yang salah (${salahIds.length})</button>` : ''}
       <button class="btn btn-ghost" data-go="m/soal">Kembali ke Soal</button></div>`;
 };
+function hasilSesiMember(H) {
+  const B = S.boot, lain = H.sesi === '午前' ? '午後' : '午前', g = garisNilai();
+  const mitraH = (B.hasil || []).filter(h => h.paket_soal_id === H.paket_id && sesiDariPer(h.per_kamoku) === lain).pop();
+  const p = (B.paket_soal || []).find(x => x.id === H.paket_id) || {}, js = p.jumlah_sesi || {};
+  const salahIds = Object.keys(H.jawaban || {}).filter(k => String(H.jawaban[k][0]) !== String(H.jawaban[k][1]));
+  const boleh = H.pembahasan_boleh !== false;
+  return hasilSesiHTML({ label: H.label, sesi: H.sesi, per: H.per_kamoku || {}, skor: H.skor, total: H.total, L: g.L, T: g.T, nAwal: num(js['午前']) || 60,
+    mitra: mitraH ? { per: mitraH.per_kamoku || {}, skor: mitraH.skor, total: mitraH.total } : null,
+    catatan: boleh ? '' : `<div class="card small muted row">${ic('lock_clock')} Pembahasan akan dibuka setelah 模擬試験 ditutup.</div>`,
+    fokusBtn: k => `<button class="btn btn-light btn-sm" data-go="m/belajar" data-tab="materi">${ic('menu_book')} Baca materi</button><button class="btn btn-primary btn-sm" data-act="latihKam" data-k="${esc(k)}">Latihan 20 soal 科目 ini</button>`,
+    aksi: {
+      lanjut: js[lain] || !Object.keys(js).length ? `<button class="btn btn-red" data-act="lanjutSesi" data-id="${esc(H.paket_id)}" data-sesi="${lain}" data-mode="${H.mode === 'ujian' ? 'ujian' : 'latihan'}">${H.sesi === '午前' ? `Lanjut ke 午後 (mulai No. ${(num(js['午前']) || H.total) + 1})` : `Kerjakan 午前 (No. 1–${num(js['午前']) || 60})`} ${ic('arrow_forward')}</button>` : '',
+      bahas: boleh && H.soal && H.soal.length ? `<button class="btn btn-light" data-act="lihatBahas">${ic('menu_book')} Lihat pembahasan ${H.sesi}</button>` : '',
+      ulang: boleh && salahIds.length ? `<button class="btn btn-light" data-act="ulangHasil">${ic('replay')} Ulangi yang salah (${salahIds.length})</button>` : '',
+      kembali: `<button class="btn btn-ghost" data-go="m/soal">Kembali ke Soal</button>` } });
+}
 function hbars(per, aman) {
   const ks = Object.keys(per); if (!ks.length) return '<div class="small muted">Belum ada data.</div>';
   return `<div class="hbars">${ks.map(k => { const v = pct(per[k].b, per[k].t); return `<div class="r"><span class="jp trunc" title="${esc(k)}">${esc(k)}</span><div class="bar"><i style="width:${v}%;background:${v >= aman ? 'var(--c-ok)' : v === 0 ? 'var(--c-bad)' : 'var(--c-amber)'}"></i><span class="safe" style="left:${aman}%"></span></div><b class="small" style="text-align:right">${v}%</b></div>`; }).join('')}<div class="tiny muted row gap1"><span style="width:2px;height:12px;background:var(--c-red);display:inline-block"></span> garis aman ${aman}%</div></div>`;
@@ -2516,7 +2629,7 @@ R['a/pengaturan'] = () => {
   return `<form data-form="simpanSetting" class="col gap4">
     <div class="grid g2" style="align-items:start"><div class="card"><h3 class="mb3">${ic('palette')} Identitas & Alamat</h3>${inp('NAMA_BRAND', 'Nama brand')}${inp('TAGLINE', 'Tagline')}${inp('LOGO_URL', 'URL logo (PNG transparan)', 'text', 'Kosongkan untuk memakai logo bawaan')}${inp('ALAMAT_WEB', 'Alamat web', 'text', 'mis. https://goukakupedia.github.io — dipakai di template WA')}${inp('VIDEO_PROFIL_YT', 'ID video profil YouTube')}${inp('TIKTOK', 'TikTok')}${inp('INSTAGRAM', 'Instagram')}${inp('STAT_SOAL_DIBAHAS', 'Angka "soal dibahas" di halaman depan', 'number')}</div>
       <div class="card"><h3 class="mb3">${ic('event')} Ujian & Belajar</h3><div class="fld"><label>Angkatan utama (countdown halaman depan)</label><select class="inp" name="ANGKATAN_UTAMA">${d.jadwal.map(j => `<option value="${esc(j.ujian_ke)}" ${String(j.ujian_ke) === String(s.ANGKATAN_UTAMA) ? 'selected' : ''}>${esc(j.nama_angkatan)}</option>`).join('')}</select><span class="hint">Kelola daftar angkatan di menu Jadwal Ujian</span></div>
-        ${inp('GARIS_AMAN', 'Garis aman nilai (%)', 'number')}${inp('LIMIT_COBA_HARIAN', 'Batas Coba Gratis per nomor per hari', 'number')}${inp('LIMIT_LAPOR_HARIAN', 'Batas laporan soal per member per hari', 'number')}
+        ${inp('GARIS_AMAN', 'Garis lulus resmi (%)', 'number')}${inp('TARGET_AMAN', 'Target aman Goukaku (%)', 'number')}${inp('LIMIT_COBA_HARIAN', 'Batas Coba Gratis per nomor per hari', 'number')}${inp('LIMIT_LAPOR_HARIAN', 'Batas laporan soal per member per hari', 'number')}
         <h3 class="mb3 mt4">${ic('support_agent')} Kontak admin</h3>${inp('WA_ADMIN', 'No WA admin', 'text', 'Format 62…')}${inp('EMAIL_ADMIN', 'Email admin', 'email')}</div></div>
     <div class="card"><h3 class="mb3">${ic('sentiment_satisfied')} Pesan semangat per fase</h3><div class="grid g2" style="gap:0 14px">${inp('FASE_90', '> 90 hari', 'textarea')}${inp('FASE_30', '30–90 hari', 'textarea')}${inp('FASE_7', '7–30 hari', 'textarea')}${inp('FASE_1', '< 7 hari', 'textarea')}${inp('FASE_H', 'Hari H', 'textarea')}</div></div>
     <div class="card"><h3 class="mb3">${ic('home')} Halaman depan & Simulasi Gratis</h3>
