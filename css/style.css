@@ -422,6 +422,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
 .tg{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--c-primary-2);background:transparent;color:var(--c-primary-2);font-weight:700;font-size:13px;cursor:pointer}
 .tg.on{background:var(--c-primary);border-color:var(--c-primary);color:#fff}
 .tg:focus-visible{outline:3px solid var(--c-sky);outline-offset:2px}
+.tg-bar.mini{margin:0;gap:6px}.tg-bar.mini .tg{min-height:36px;padding:4px 12px;font-size:13px}
+@media (max-width:640px){.tg-bar.mini .tg{padding:4px 10px;font-size:12px}}
 .nofuri rt{display:none}
 .noterj .terj{display:none}
 .mat-grup h3{margin-bottom:8px}
