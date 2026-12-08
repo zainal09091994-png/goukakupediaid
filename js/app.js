@@ -412,7 +412,7 @@ function shellPub(route, body) {
     <div class="row">
       <button class="btn-ico sm only-d" data-act="tema" aria-label="Ganti tema">${ic(document.documentElement.dataset.theme === 'dark' ? 'light_mode' : 'dark_mode')}</button>
       ${S.auth && S.auth.role === 'member' ? `<button class="btn btn-primary btn-sm" data-go="m/beranda">${ic('school')} Belajar</button>` :
-      `<button class="btn btn-light btn-sm" data-go="masuk">Masuk</button><button class="btn btn-red btn-sm only-d" data-go="coba">Coba Gratis</button>`}
+      `<button class="btn btn-sm btn-akun" data-go="akun">${ic('how_to_reg')}<span>Daftar sebagai Member</span></button><button class="btn btn-red btn-sm only-d" data-go="coba">Tes Gratis</button>`}
     </div></div></header>`;
   const foot = ['home', 'legal'].indexOf(route) > -1 ? footer(b) : '';
   const fab = b.wa ? `<a class="fab-wa" href="${waLink(b.wa, 'Halo Admin Goukaku Pedia ID, saya ingin bertanya tentang kelas persiapan 介護福祉士.')}" target="_blank" rel="noopener" aria-label="Chat WhatsApp admin">${WA_SVG}</a>` : '';
@@ -450,11 +450,73 @@ async function muatPublik() {
 
 /* ---------- Beranda publik ---------- */
 /* Hitung mundur 2 ujian berdampingan (mis. 第39回 dan 第40回) */
-function hitungMundurDepan(P) {
-  const list = P.jadwal_depan || [];
-  if (!list.length) return '';
-  return `<div class="row wrap gap4" style="justify-content:center">${list.map(j => `<div class="center"><div class="tiny" style="opacity:.9;text-transform:uppercase;letter-spacing:.08em;font-weight:700">Hitung mundur ${esc(j.nama)}</div><div class="mt2">${cdBox(j.tanggal)}</div></div>`).join('')}</div>`;
+/* ==========================================================================
+ * HALAMAN DEPAN v3 (Pembaruan 3, Des 2026): kartu hitung mundur 第39/40回,
+ * tombol hero besar, "Daftar sebagai Member" + Area Member, baris alumni otomatis.
+ * ========================================================================== */
+const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+function tglPanjang(v) { const d0 = toDate(v); if (!d0) return '-'; const d = inTZ(d0, CFG.JST_OFFSET); return `${HARI_ID[d.getDay()]}, ${d.getDate()} ${BULAN_ID[d.getMonth()]} ${d.getFullYear()}`; }
+/* Angkatan untuk halaman depan: JadwalUjian dengan tampil_di_depan dicentang (cadangan: 2 ujian terdekat) */
+function jadwalDepan(P) {
+  const semua = ((P && P.jadwal) || []).filter(j => j.tanggal && sisaHari(j.tanggal) !== null && sisaHari(j.tanggal) >= 0).sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
+  const dep = semua.filter(j => j.depan);
+  return (dep.length ? dep : semua).slice(0, 2);
 }
+function cdFase(h) {
+  if (h <= 0) return 'Hari ini ujianmu. Ganbatte! 合格 menunggumu!';
+  if (h <= 7) return 'Minggu terakhir! Kerjakan <span class="nw">模擬試験</span> dan istirahat yang cukup.';
+  if (h <= 30) return 'Sebulan terakhir! Perbanyak <span class="nw">過去問</span> dan ulangi soal yang salah.';
+  if (h <= 90) return 'Waktu terus berjalan. Kuasai satu <span class="nw">科目</span> setiap minggu!';
+  return 'Masih panjang, tapi yang konsisten pasti menang. Sedikit demi sedikit tiap hari!';
+}
+function cdIsi(j) {
+  const h = Math.max(0, sisaHari(j.tanggal) || 0), kilat = h <= 120, iso = String(j.tanggal).length <= 10 ? j.tanggal + 'T09:30:00+09:00' : j.tanggal;
+  const C = 326.7, off = C * Math.min(h, 730) / 730;
+  return `<div class="cd-mid"><div class="cd-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="cdEmas" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD27A"/><stop offset="1" stop-color="#F5A623"/></linearGradient></defs><circle class="trk" cx="60" cy="60" r="52" fill="none" stroke-width="10"/><circle class="val" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-dasharray="${C}" stroke-dashoffset="${off.toFixed(1)}"/></svg>
+      <div class="isi"><b>${h}</b><span>hari lagi</span></div></div>
+    <div class="cd-info"><div class="nama jp">${esc(j.nama)}</div><span class="tgl">${ic('today')} ${tglPanjang(j.tanggal)}</span><div class="fase">${cdFase(h)}</div></div></div>
+    <div class="cd-jam" data-cd="${esc(iso)}"><div><b data-u="d">${h}</b><span>HARI</span></div><div><b data-u="h">00</b><span>JAM</span></div><div><b data-u="m">00</b><span>MENIT</span></div><div><b data-u="s">00</b><span>DETIK</span></div></div>
+    <div class="cd-cta"><p>${kilat ? 'Waktu tinggal sedikit. Fokus ke soal yang paling sering keluar.' : 'Masih ada waktu. Belajar dari dasar dengan tenang.'}</p><a href="javascript:void(0)" data-act="ke" data-to="paket">${kilat ? 'Lihat Paket Kilat ' + esc(String(j.nama).match(/第\d+回/) ? String(j.nama).match(/第\d+回/)[0] : '') : 'Mulai dari Dasar'} ${ic('arrow_forward')}</a></div>`;
+}
+function cdKartu(P) {
+  const L = jadwalDepan(P); if (!L.length) return '';
+  const i = Math.min(L.length - 1, num(S.ui.cdPilih)), j = L[i];
+  const ke = x => { const m = String(x.nama || '').match(/第\d+回/); return m ? m[0] : esc(x.nama); };
+  const thn = x => { const d = toDate(x.tanggal); return d ? 'Ujian ' + inTZ(d, 9).getFullYear() : ''; };
+  return `<aside class="cd-kartu" aria-label="Hitung mundur ujian"><div class="cd-stamp"><b>合格</b><small>GOUKAKU</small></div>
+    <div class="cd-top"><span class="cd-label">HITUNG MUNDUR UJIAN</span><span class="cd-live">Langsung</span></div>
+    ${L.length > 1 ? `<div class="cd-saklar ${i ? 'k2' : ''}" role="tablist" aria-label="Pilih angkatan ujian"><span class="geser"></span>${L.map((x, k) => `<button type="button" class="${k === i ? 'on' : ''}" role="tab" aria-selected="${k === i}" data-act="cdPilih" data-i="${k}">${ke(x)}<small>${thn(x)}</small></button>`).join('')}</div>` : ''}
+    <div id="cdIsi">${cdIsi(j)}</div></aside>`;
+}
+ACT.cdPilih = el => {
+  const i = num(el.dataset.i); S.ui.cdPilih = i; const L = jadwalDepan(S.pub), box = el.closest('.cd-kartu'); if (!box || !L[i]) return;
+  box.querySelector('.cd-saklar').classList.toggle('k2', i > 0);
+  $$('.cd-saklar button', box).forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', k === i); });
+  $('#cdIsi', box).innerHTML = cdIsi(L[i]); tick();
+};
+/* Hitung mundur kecil di bagian penutup */
+function hitungMundurDepan(P) {
+  const L = jadwalDepan(P); if (!L.length) return '';
+  return `<div class="cd-mini-g">${L.map(j => `<div class="cd-mini"><div class="t jp">${esc(j.nama)}</div>${cdBox(String(j.tanggal).length <= 10 ? j.tanggal + 'T09:30:00+09:00' : j.tanggal, true)}</div>`).join('')}</div>`;
+}
+/* Baris alumni: muncul otomatis bila Bukti Lulus berisi minimal 3 data */
+function alumniStrip(P) {
+  const b = (P.bukti || []); if (b.length < 3) return '';
+  const it = b.map(x => `<div class="al-orang">${x.foto_url ? `<img src="${esc(x.foto_url)}" alt="" loading="lazy">` : `<i>${esc(String(x.nama_member || '?')[0])}</i>`}<div><b>${esc(x.nama_member)}</b><small>第${esc(x.ujian_ke)}回 合格</small></div></div>`).join('');
+  return `<section class="psec tight"><div class="wrapx"><div class="al-strip"><div class="al-judul">Mereka sudah 合格<span>bersama Goukaku Pedia ID</span></div><div class="al-pita"><div class="al-pita-in">${it}${it}</div></div><a href="javascript:void(0)" class="al-link" data-act="ke" data-to="lulus">Lihat semua →</a></div></div></section>`;
+}
+/* Area Member: satu halaman untuk Daftar baru dan Masuk (admin tetap bisa masuk) */
+R.akun = p => {
+  S.ui.title = 'Area Member';
+  const pernah = !!LS.get('gp_last_email', ''), tab = S.ui.akunTab || (pernah ? 'masuk' : 'daftar');
+  const isi = tab === 'masuk' ? R.masuk() : R.daftar(p || {});
+  const bar = `<div class="akun-head"><div class="center"><h2>Area Member</h2><p class="small muted">Goukaku Pedia ID · Teman Belajar Kamu</p></div>
+    <div class="akun-tab" role="tablist"><button class="${tab === 'daftar' ? 'on' : ''}" role="tab" aria-selected="${tab === 'daftar'}" data-act="akunTab" data-v="daftar">Daftar baru</button><button class="${tab === 'masuk' ? 'on' : ''}" role="tab" aria-selected="${tab === 'masuk'}" data-act="akunTab" data-v="masuk">Sudah member? Masuk</button></div>
+    ${tab === 'masuk' && pernah ? '<div class="akun-info">Selamat datang kembali! Emailmu sudah kami isikan, tinggal masukkan sandi.</div>' : ''}</div>`;
+  return isi.replace('<div class="auth">', `<div class="auth akun">${bar}`);
+};
+ACT.akunTab = el => { S.ui.akunTab = el.dataset.v; render(false); };
 R.home = () => {
   S.ui.title = '';
   const P = S.pub;
@@ -463,8 +525,8 @@ R.home = () => {
   const slides = hero.map((h, i) => `<div class="slide ${i === 0 ? 'on' : ''}" data-i="${i}">
       <span class="chip" style="background:rgba(255,255,255,.15);color:#BEE9FF">${ic('verified')} Program Persiapan Kaigo Fukushishi</span>
       <h1 class="mt3">${furi(h.judul)}</h1><p class="sub">${furi(h.subjudul || '')}</p>
-      <div class="row wrap mt4"><button class="btn btn-white" data-act="cta" data-link="${esc(h.cta_link || '#coba')}">${esc(h.cta_teks || 'Coba Gratis')} ${ic('arrow_forward')}</button>
-      ${/paket/i.test(h.cta_link || '') ? `<button class="btn btn-ghost" style="color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)" data-act="ke" data-to="coba">Coba Gratis</button>` : `<button class="btn btn-ghost" style="color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)" data-act="ke" data-to="paket">Lihat Paket</button>`}</div>
+      <div class="hero-cta mt4">${/paket|coba/i.test(h.cta_link || '#coba') ? `<button class="btn btn-hero putih" data-act="ke" data-to="paket">Lihat Paket ${ic('arrow_forward')}</button>` : `<button class="btn btn-hero putih" data-act="cta" data-link="${esc(h.cta_link)}">${esc(h.cta_teks || 'Lihat')} ${ic('arrow_forward')}</button>`}
+        <button class="btn btn-hero merah" data-go="coba">${ic('bolt')}<span class="dua">Tes Gratis<small>langsung lihat skormu</small></span></button></div>
       ${h.gambar_url ? `<img class="slide-img mt4" src="${esc(h.gambar_url)}" alt="${esc(h.judul)}" loading="${i ? 'lazy' : 'eager'}">` : ''}</div>`).join('');
   const kotak = P.brand && P.brand.gambar_kotak;
   const art = `<div class="hero-art" aria-hidden="true"><div class="book" ${kotak ? 'style="padding:0;overflow:hidden"' : ''}>${kotak ? `<img src="${esc(kotak)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">` : ''}<div style="${kotak ? 'display:none' : 'display:flex;flex-direction:column;gap:10px;padding:20px;height:100%'}">
@@ -473,6 +535,7 @@ R.home = () => {
       <div style="background:rgba(22,163,74,.25);border-radius:10px;padding:8px 10px;font-size:13px">✓ 2. ${furi('｜残存能力《ざんぞんのうりょく》を｜活《い》かし…')}</div>
       <div style="background:rgba(255,255,255,.12);border-radius:10px;padding:8px 10px;font-size:12.5px">\uD83D\uDCA1 <b>TRIK JITU:</b> kata すべて / 必ず hampir selalu SALAH</div>
     </div></div>${stamp('lg')}</div>`;
+  const cd = cdKartu(P), side = cd ? `<div class="hero-side">${cd}${kotak ? `<div class="hero-art" aria-hidden="true"><div class="book" style="padding:0;overflow:hidden"><img src="${esc(kotak)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></div></div>` : ''}</div>` : art;
   const promo = P.promo.map(p => `<div class="promo-band" id="promo-${esc(p.id)}">
       ${p.gambar ? `<img class="promo-img" src="${esc(p.gambar)}" alt="Gambar promo ${esc(p.judul)}" loading="lazy">` : ''}
       <div class="f1" style="min-width:220px"><span class="chip" style="background:#fff;color:var(--c-red)">${ic('local_fire_department')} PROMO</span>
@@ -490,9 +553,9 @@ R.home = () => {
   <section class="hero"><div class="glow" style="width:260px;height:260px;right:-60px;top:-60px;background:rgba(191,230,246,.2)"></div>
     <div class="hero-in"><div><div class="slides" id="slides">${slides}</div>
       ${hero.length > 1 ? `<div class="row mt3"><button class="btn-ico sm" style="color:#fff" data-act="slide" data-d="-1" aria-label="Sebelumnya">${ic('chevron_left')}</button><div class="dots">${hero.map((h, i) => `<button class="${i === 0 ? 'on' : ''}" data-act="slideKe" data-i="${i}" aria-label="Slide ${i + 1}"></button>`).join('')}</div><button class="btn-ico sm" style="color:#fff" data-act="slide" data-d="1" aria-label="Berikutnya">${ic('chevron_right')}</button></div>` : ''}
-      <div class="mt4">${hitungMundurDepan(P)}</div>
-    </div>${art}</div></section>
+    </div>${side}</div></section>
   <svg class="wave" viewBox="0 0 1200 40" preserveAspectRatio="none"><path d="M0 20 Q 150 0 300 20 T 600 20 T 900 20 T 1200 20" stroke="currentColor" stroke-width="3" fill="none"/></svg>
+  ${alumniStrip(P)}
   ${promo ? `<section class="psec tight" id="promo"><div class="wrapx col gap3">${promo}</div></section>` : ''}
   <section class="psec tight"><div class="wrapx">
     ${P.stat.tampil_halaman === false ? '' : `    <div class="stat-strip"><div class="card"><b>${num(P.stat.murid).toLocaleString('id-ID')}+</b><span class="small muted">Murid</span></div><div class="card"><b>${num(P.stat.lulus).toLocaleString('id-ID')}+</b><span class="small muted">Lulus 合格</span></div><div class="card"><b>${num(P.stat.soal).toLocaleString('id-ID')}+</b><span class="small muted">Soal dibahas</span></div></div>`}
@@ -524,7 +587,7 @@ R.home = () => {
     <div class="acc">${P.faq.map(f => `<details><summary>${esc(f.pertanyaan)}${ic('expand_more')}</summary><div class="acc-b">${md(f.jawaban)}</div></details>`).join('')}</div></div></section>
   <section class="psec"><div class="wrapx"><div class="hero" style="border-radius:24px;padding:32px 20px;text-align:center"><h2 style="color:#fff">Siap meraih 合格?</h2>
     <div class="mt3">${hitungMundurDepan(P)}</div>
-    <div class="row wrap mt5" style="justify-content:center"><button class="btn btn-white" data-act="ke" data-to="paket">Daftar Sekarang</button><button class="btn btn-red" data-go="coba">Coba Gratis</button></div></div></div></section>`;
+    <div class="hero-cta mt5" style="justify-content:center"><button class="btn btn-hero putih" data-act="ke" data-to="paket">Lihat Paket ${ic('arrow_forward')}</button><button class="btn btn-hero merah" data-go="coba">${ic('bolt')}<span class="dua">Tes Gratis<small>langsung lihat skormu</small></span></button></div></div></div></section>`;
 };
 function paketCard(p) {
   const harga = p.promo ? p.promo.harga : p.harga, coret = p.promo ? p.harga : p.harga_coret;
