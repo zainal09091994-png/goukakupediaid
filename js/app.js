@@ -824,7 +824,7 @@ function shellMember(route, body) {
   const aktif = MNAV_ROOT[route] || route, unread = B ? B.pengumuman.filter(p => !S.read[p.id]).length : 0;
   const jad = B && B.jadwal, judul = MNAV.find(x => x[0] === aktif);
   const fokus = route === 'm/kuis', live = zoomSedangLive(B);
-  const prog = B ? (B.target && B.target.ada ? B.target.progres : pct(B.alur.filter(a => a.selesai).length, B.alur.length)) : 0;
+  const prog = B ? blProgres() : 0;
   const nav = MNAV_GRUP.map(g => `<div class="grp">${g[0]}</div>` + g[1].map(r => { const n = MNAV.find(x => x[0] === r); return `<button class="${aktif === n[0] ? 'on' : ''}" data-go="${n[0]}" ${aktif === n[0] ? 'aria-current="page"' : ''}>${ic(n[1])}<span>${n[2]}</span>${n[0] === 'm/zoom' && live ? '<span class="cnt">Live</span>' : ''}</button>`; }).join('')).join('');
   return `${B && B.profil.pratinjau ? `<div class="preview-bar">Mode pratinjau admin — data tidak disimpan. <a href="javascript:void(0)" data-go="a/ringkasan" style="color:#3d2c06;text-decoration:underline">Kembali ke dashboard</a></div>` : ''}
   <div class="app app-m">
@@ -1188,19 +1188,189 @@ function togBar(k) {
 }
 ACT.togTg = el => { const k = el.dataset.k, t = tgGet(k); t[el.dataset.f] = !t[el.dataset.f]; LS.set('gp_tg_' + k, t); render(false); };
 
+/* ==========================================================================
+ * HALAMAN BELAJAR v2 (Pembaruan 2, Des 2026)
+ * Alur belajar disusun OTOMATIS dari 単元 yang tersedia (materi terjemahan,
+ * flash card, latihan 20 soal) + titik ulang per tahap + persiapan akhir 過去問.
+ * Jalur kilat otomatis bila ujian ≤ 120 hari lagi (saat ini 第39回).
+ * Langkah dari admin (AlurBelajar) tetap tampil sebagai "Langkah dari Sensei".
+ * ========================================================================== */
+const BL_TAHAP = [['人間と社会', 'Manusia dan masyarakat'], ['こころとからだのしくみ', 'Jiwa dan tubuh'], ['医療的ケア', 'Perawatan medis'], ['介護', 'Perawatan']];
+const blKey = () => 'gp_alur_ok_' + ((S.auth && S.auth.email) || '');
+function alurOk() { return LS.get(blKey(), {}) || {}; }
+function tandaiAlur(key) {
+  if (!key) return; const o = alurOk(); if (o[key]) return;
+  o[key] = Date.now(); LS.set(blKey(), o); catatAktivitas();
+  if (S.auth && S.auth.role === 'member' && !(S.boot && S.boot.profil && S.boot.profil.pratinjau)) OB.push({ t: 'progres', tipe: 'alur_auto', item_id: key });
+}
+const blMatUnit = n => (S.boot.materi || []).find(m => m.kelompok === 'terjemahan' && noTangen(m) === n);
+const blKosaUnit = n => (S.boot.kosakata || []).filter(k => tgKosa(k) === n);
+function blKamUtama(n, m) { const a = String((m && m.kamoku) || '').split(/[,、，]/).map(s => s.trim()).filter(Boolean); return a[0] || KAMOKU_RESMI[(TANGEN[n][4][0] || 3) - 1]; }
+function blHafal(list) { const st = S.boot.kosakata_status || {}; return list.length ? list.filter(k => st[k.id] === 'hafal').length / list.length : 0; }
+/* Langkah satu 単元: baca → flash card → latihan 20 soal */
+function blLangkahUnit(n) {
+  const m = blMatUnit(n); if (!m) return [];
+  const ok = alurOk(), ks = blKosaUnit(n), kam = blKamUtama(n, m), out = [];
+  out.push({ key: 'tg' + n + '-baca', n, tipe: 'baca', judul: `Baca materi 単元${n}`, sub: TANGEN[n][3], done: !!m.selesai, act: `data-act="bukaMateri" data-id="${esc(m.id)}"`, ico: 'menu_book', lbl: 'Materi' });
+  if (ks.length) { const h = blHafal(ks); out.push({ key: 'tg' + n + '-kosa', n, tipe: 'kosa', judul: `Flash card 単元${n} · ${ks.length} kata`, sub: 'Selesai bila 80% kata sudah hafal', done: h >= .8, info: h ? Math.round(h * 100) + '% hafal' : '', act: `data-act="modeHafalan" data-tg="${n}"`, ico: 'style', lbl: 'Flash card' }); }
+  out.push({ key: 'tg' + n + '-soal', n, tipe: 'soal', judul: `Latihan 20 soal ${kam}`, sub: 'Soal acak 科目 terkait, pembahasan langsung', done: !!ok['tg' + n + '-soal'], act: `data-act="alurLatih" data-k="${esc(kam)}" data-key="tg${n}-soal"`, ico: 'quiz', lbl: 'Soal' });
+  return out;
+}
+function blKakomon() {
+  const B = S.boot, nomor = p => { const x = String(p.nama || '').match(/第\s*(\d+)\s*回/); return x ? +x[1] : 0; };
+  return (B.paket_soal || []).filter(p => p.jenis === '過去問').sort((a, b) => nomor(b) - nomor(a));
+}
+function blSesiDone(pid, sesi) { return (S.boot.hasil || []).some(h => h.paket_soal_id === pid && sesiDariPer(h.per_kamoku) === sesi); }
+/* Seluruh struktur alur (tahap 1–4 dari 単元, tahap 5 persiapan akhir) */
+function blStruktur() {
+  const ok = alurOk(), tahap = BL_TAHAP.map((t, i) => {
+    const semua = []; for (let n = 1; n < TANGEN.length; n++) if (TANGEN[n] && TANGEN[n][0] === t[0]) semua.push(n);
+    const ada = semua.filter(n => blMatUnit(n)), units = ada.map(n => ({ n, langkah: blLangkahUnit(n) }));
+    const langkah = [].concat(...units.map(u => u.langkah));
+    const cek = units.length ? { key: 'cek' + (i + 1), tipe: 'cek', judul: `Titik ulang Tahap ${i + 1}`, sub: 'Ulangi soal yang salah dari latihanmu', done: !!ok['cek' + (i + 1)], buka: langkah.every(l => l.done), act: `data-act="alurCek" data-key="cek${i + 1}"`, ico: 'replay', lbl: 'Checkpoint' } : null;
+    return { no: i + 1, ryo: t[0], id: t[1], dari: semua[0], sampai: semua[semua.length - 1], semua, units, langkah: cek ? langkah.concat([cek]) : langkah, kurang: semua.length - ada.length };
+  });
+  const akhir = [];
+  blKakomon().forEach(p => ['午前', '午後'].forEach(s => akhir.push({ key: 'kk-' + p.id + s, tipe: 'paket', judul: `${plainJP(p.nama)} · Sesi ${s}`, sub: s === '午前' ? 'Aパート · bertimer 105 menit' : 'Bパート + Cパート · bertimer 115 menit', done: blSesiDone(p.id, s), act: `data-act="lanjutSesi" data-id="${esc(p.id)}" data-sesi="${s}" data-mode="ujian"`, ico: 'timer', lbl: '過去問' })));
+  (S.boot.paket_soal || []).filter(p => p.jenis === '模擬試験').forEach(p => akhir.push({ key: 'mg-' + p.id, tipe: 'paket', judul: plainJP(p.nama), sub: 'Simulasi ujian bertimer', done: (S.boot.hasil || []).some(h => h.paket_soal_id === p.id), act: `data-act="mulai" data-id="${esc(p.id)}" data-mode="ujian"`, ico: 'workspace_premium', lbl: '模擬試験' }));
+  return { tahap, akhir };
+}
+function blSemuaLangkah(st) { return [].concat(...st.tahap.map(t => t.langkah), st.akhir); }
+function blUjian() { const j = (S.boot && S.boot.jadwal) || null; const d = j ? sisaHari(j.tanggal) : null; return { j, hari: d }; }
+function blJalur() {
+  const pilih = S.ui.jalur || LS.get('gp_jalur', ''); if (pilih) return pilih;
+  const u = blUjian(); return u.hari !== null && u.hari >= 0 && u.hari <= 120 ? 'kilat' : 'reguler';
+}
+ACT.jalur = el => { S.ui.jalur = el.dataset.v; LS.set('gp_jalur', el.dataset.v); render(false); };
+ACT.alurLatih = async el => {
+  const kam = el.dataset.k;
+  try { const soal = await lengkapiKasus(await API.call('m.soal.acak', { kamoku: kam, n: 20 }) || []); if (!soal.length) return toast('Belum ada soal untuk 科目 ini', 'warn'); S.alurNext = el.dataset.key; mulaiLatihanBebas(soal, 'Latihan ' + kam, 'acak'); } catch (e) { toast(e.message, 'err'); }
+};
+ACT.alurCek = el => { const ids = (S.boot.salah || []); if (!ids.length) { tandaiAlur(el.dataset.key); toast('Belum ada soal yang salah. Titik ulang selesai 👍'); return render(false); } S.alurNext = el.dataset.key; ACT.ulangSalah(); };
+/* Hari Senin minggu ini (JST) dan format rentang tanggal */
+function blSenin(t = hariJST()) { const d = new Date(t), w = (d.getUTCDay() + 6) % 7; return t - w * 86400000; }
+function blRentang(a, b) { const x = new Date(a), y = new Date(b); return x.getUTCMonth() === y.getUTCMonth() ? `${x.getUTCDate()}–${y.getUTCDate()} ${BLN[y.getUTCMonth()]}` : `${x.getUTCDate()} ${BLN[x.getUTCMonth()]}–${y.getUTCDate()} ${BLN[y.getUTCMonth()]}`; }
+function blStep(l, i, nowKey, target) {
+  const cls = l.done ? 'done' : l.key === nowKey ? 'now' : '', kunci = l.tipe === 'cek' && !l.buka && !l.done;
+  return `<div class="bl-st ${cls} ${l.tipe === 'cek' ? 'cek' : ''}"><div class="bul">${l.done ? ic('check') : l.tipe === 'cek' ? ic('replay') : i}</div><div class="isi"><div class="tx"><b class="jp">${furi(l.judul)}</b>${l.sub ? `<span class="small muted">${esc(l.sub)}</span>` : ''}
+    <div class="meta"><span class="chip ${l.tipe === 'cek' ? 'red' : 'pale'}">${ic(l.ico)} ${l.lbl}</span>${l.done ? `<span class="chip ok">${l.info || 'Selesai'}</span>` : l.info ? `<span class="chip ghost">${l.info}</span>` : ''}${!l.done && target && target[l.key] ? '<span class="chip amber">Target minggu ini</span>' : ''}</div></div>
+    ${kunci ? `<button class="btn btn-light btn-sm" disabled>${ic('lock_clock')} Terbuka nanti</button>` : `<button class="btn ${l.done ? 'btn-light' : l.key === nowKey ? 'btn-red' : 'btn-light'} btn-sm" ${l.act}>${l.done ? 'Ulangi' : l.key === nowKey ? ic('play_arrow') + ' Lanjut' : 'Mulai'}</button>`}</div></div>`;
+}
+/* Pita target minggu ini (jalur reguler): sisa langkah dibagi sisa minggu */
+function blTarget(semua) {
+  const u = blUjian(), sisa = semua.filter(l => !l.done), wk = blSenin(), akhirMg = wk + 6 * 86400000;
+  let t = LS.get('gp_alur_wk', null);
+  if (!t || t.wk !== wk || t.email !== (S.auth && S.auth.email)) {
+    const mg = u.hari !== null && u.hari > 0 ? Math.max(1, Math.ceil(u.hari / 7)) : 8;
+    t = { wk, email: S.auth && S.auth.email, n: Math.max(1, Math.ceil(sisa.length / mg)), keys: sisa.slice(0, Math.max(1, Math.ceil(sisa.length / mg))).map(l => l.key) };
+    LS.set('gp_alur_wk', t);
+  }
+  const map = {}; t.keys.forEach(k => map[k] = 1);
+  const dn = semua.filter(l => map[l.key] && l.done).length, hariSisa = Math.max(0, Math.round((akhirMg - hariJST()) / 86400000));
+  return { map, n: t.keys.length, dn, hariSisa, rentang: blRentang(wk, akhirMg) };
+}
+function blLencana(st) {
+  const unitSelesai = [].concat(...st.tahap.map(t => t.units)).filter(u => u.langkah.length && u.langkah.every(l => l.done)), sk = streak();
+  const tahapOk = i => st.tahap[i].units.length && st.tahap[i].langkah.every(l => l.done);
+  const kk = st.akhir.filter(l => l.lbl === '過去問'), siap = kk.length && kk.every(l => l.done);
+  const L = [[unitSelesai.length ? '単' + unitSelesai[0].n : '単', unitSelesai.length ? `単元${unitSelesai[0].n} selesai` : '単元 pertama selesai', unitSelesai.length > 0],
+    [ic('local_fire_department'), 'Streak 7 hari', sk >= 7], ['人社', 'Tahap 1 selesai', tahapOk(0)], ['心体', 'Tahap 2 selesai', tahapOk(1)], ['合格', 'Siap ujian', siap]];
+  return `<div class="card"><h3 class="mb3">Lencana</h3><div class="bl-lencana">${L.map(x => `<div class="lc ${x[2] ? 'dapat' : ''}"><span class="lc-ic">${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div></div>`;
+}
+function blReguler(st) {
+  const semua = blSemuaLangkah(st), nxt = semua.find(l => !l.done && !(l.tipe === 'cek' && !l.buka)), tg = blTarget(semua);
+  const aktif = st.tahap.findIndex(t => t.units.length && t.langkah.some(l => !l.done));
+  const tahapHTML = st.tahap.map((t, i) => {
+    const dn = t.langkah.filter(l => l.done).length, buka = i === aktif || S.ui['blTh' + i];
+    const status = !t.units.length ? '<span class="chip ghost">Segera hadir</span>' : dn === t.langkah.length ? '<span class="chip ok">Selesai</span>' : i === aktif ? '<span class="chip navy">Sedang berjalan</span>' : '<span class="chip ghost">Berikutnya</span>';
+    let isi = '';
+    if (buka && t.units.length) {
+      let no = 0; isi = '<div class="bl-tl">';
+      t.units.forEach(u => { isi += `<div class="bl-unit jp">単元${u.n} ${esc(TANGEN[u.n][2])}</div>` + u.langkah.map(l => blStep(l, ++no, nxt && nxt.key, tg.map)).join(''); });
+      if (t.kurang) isi += `<div class="bl-lagi">＋ ${t.kurang} 単元 lagi di tahap ini segera hadir (materi sedang disiapkan)</div>`;
+      const c = t.langkah[t.langkah.length - 1]; if (c && c.tipe === 'cek') isi += blStep(c, 0, nxt && nxt.key, tg.map);
+      isi += '</div>';
+    }
+    return `<div class="bl-tahap ${buka && t.units.length ? 'buka' : ''}"><div class="th-kepala" ${t.units.length ? `data-act="blTahap" data-i="${i}" role="button" tabindex="0"` : ''}><span class="th-no">${t.no}</span><div class="tx"><b>Tahap ${t.no} · <span class="jp">${esc(t.ryo)}</span></b><span class="small muted">${esc(t.id)} · 単元${t.dari}–${t.sampai}</span></div>${status}
+      <div class="th-prog"><div class="bar"><i style="width:${pct(dn, t.langkah.length)}%"></i></div><span class="tiny muted">${t.langkah.length ? `${dn} / ${t.langkah.length} langkah` : `${t.semua.length} 単元 · belum tersedia`}</span></div></div>${isi}</div>`;
+  }).join('');
+  const ak = st.akhir, akDn = ak.filter(l => l.done).length, bukaAk = S.ui.blTh4 || aktif < 0;
+  const akhirHTML = `<div class="bl-tahap akhir ${bukaAk ? 'buka' : ''}"><div class="th-kepala" data-act="blTahap" data-i="4" role="button" tabindex="0"><span class="th-no">5</span><div class="tx"><b>Tahap 5 · Persiapan akhir</b><span class="small muted">過去問 per sesi, 模擬試験, ulangi yang salah</span></div><span class="chip amber">3 bulan terakhir</span>
+    <div class="th-prog"><div class="bar"><i style="width:${pct(akDn, ak.length)}%"></i></div><span class="tiny muted">${akDn} / ${ak.length} sesi</span></div></div>
+    ${bukaAk ? `<div class="bl-tl">${ak.map((l, i) => blStep(l, i + 1, '', null)).join('')}</div>` : ''}</div>`;
+  return `<div class="bl-pita"><div class="pita-l"><span class="tiny" style="opacity:.85">Target minggu ini · ${tg.rentang}</span><b>${tg.n} langkah · ${tg.dn} selesai · sisa ${tg.hariSisa} hari</b><div class="bar terang"><i style="width:${pct(tg.dn, tg.n)}%"></i></div></div>
+    ${nxt ? `<button class="btn btn-white" ${nxt.act}>${ic('play_arrow')} Langkah berikutnya</button>` : ''}</div>${tahapHTML}${akhirHTML}${blLencana(st)}`;
+}
+function blMingguKilat() {
+  const u = blUjian(), hari = Math.max(0, u.hari || 0), wk0 = blSenin(), ujianT = u.j ? hariJST(toDate(u.j.tanggal)) : wk0 + 49 * 86400000;
+  const nMg = Math.max(1, Math.ceil((ujianT - wk0 + 86400000) / (7 * 86400000)));
+  const kk = blKakomon(), mogi = (S.boot.paket_soal || []).filter(p => p.jenis === '模擬試験'), kerja = Math.max(1, nMg - 1);
+  const mg = Array.from({ length: nMg }, (_, i) => ({ i, dari: wk0 + i * 7 * 86400000, item: [] }));
+  kk.forEach((p, j) => { const w = Math.min(kerja - 1, Math.floor(j * kerja / Math.max(1, kk.length))); ['午前', '午後'].forEach(s => mg[w].item.push({ t: `${plainJP(p.nama)} · Sesi ${s}`, done: blSesiDone(p.id, s), act: `data-act="lanjutSesi" data-id="${esc(p.id)}" data-sesi="${s}" data-mode="ujian"` })); });
+  mogi.forEach((p, j) => { const w = Math.max(0, kerja - mogi.length + j); mg[w].item.push({ t: `${plainJP(p.nama)} (bertimer)`, done: (S.boot.hasil || []).some(h => h.paket_soal_id === p.id), act: `data-act="mulai" data-id="${esc(p.id)}" data-mode="ujian"` }); });
+  const pen = (S.boot.kosakata || []).filter(k => k.penting), penOk = blHafal(pen) >= .8;
+  mg.forEach((m, i) => {
+    if (i < kerja) { m.item.push({ t: 'Ulangi soal yang salah', done: false, act: 'data-act="ulangSalah"', bebas: true }); if (i % 2 === 0 && pen.length) m.item.push({ t: `Flash card ★ kata prioritas (${pen.length})`, done: penOk, act: 'data-act="modeHafalan" data-pen="1" data-kam=""' }); }
+    else m.item.push({ t: 'Ulangi semua yang salah', done: false, act: 'data-act="ulangSalah"', bebas: true }, { t: 'Kata prioritas ★ sekali lagi', done: penOk, act: 'data-act="modeHafalan" data-pen="1" data-kam=""' }, { t: 'Istirahat cukup. Ganbatte!', done: false, bebas: true });
+  });
+  return { u, hari, wk0, ujianT, nMg, mg };
+}
+function blKilat(st) {
+  const { u, hari, ujianT, nMg, mg } = blMingguKilat();
+  const now = mg[0], nx = now.item.find(x => !x.done && x.act);
+  // 科目 terlemah dari riwayat nilai
+  const per = gabungPer(...(S.boot.hasil || []).map(h => h.per_kamoku)), lemah = Object.keys(per).filter(k => per[k].t >= 5 && KAMOKU_RESMI.includes(k)).sort((a, b) => per[a].b / per[a].t - per[b].b / per[b].t)[0];
+  let infoLemah = '';
+  if (lemah) {
+    const ki = KAMOKU_RESMI.indexOf(lemah) + 1, un = []; for (let n = 1; n < TANGEN.length && un.length < 3; n++) if (TANGEN[n][4].includes(ki) && blMatUnit(n)) un.push(n);
+    infoLemah = `<div class="bl-info">${ic('target')}<div><b>科目 terlemah kamu: <span class="jp">${esc(lemah)}</span> (${pct(per[lemah].b, per[lemah].t)}%).</b> ${un.length ? `Baca dulu materinya: ${un.map(n => `<a href="javascript:void(0)" data-act="bukaMateri" data-id="${esc(blMatUnit(n).id)}">単元${n}</a>`).join(', ')}, lalu ` : ''}<a href="javascript:void(0)" data-act="latihKam" data-k="${esc(lemah)}">latihan 20 soal ${esc(lemah)}</a>.</div></div>`;
+  }
+  return `<div class="bl-kilat"><div><span class="chip" style="background:rgba(255,255,255,.18);color:#fff">Jalur kilat${u.j ? ' · ' + esc(u.j.nama) : ''}</span><h2>${hari} hari menuju ujian</h2><p>Fokus ke soal ujian asli dan TRIK JITU. Materi 単元 dibaca untuk 科目 yang masih lemah.</p></div><div class="kilat-n"><b>${nMg}</b><span>minggu</span></div></div>
+    <div class="bl-pita"><div class="pita-l"><span class="tiny" style="opacity:.85">Minggu 1 · ${blRentang(now.dari, now.dari + 6 * 86400000)}</span><b>${now.item.filter(x => !x.bebas).length} tugas · ${now.item.filter(x => x.done).length} selesai</b><div class="bar terang"><i style="width:${pct(now.item.filter(x => x.done).length, now.item.filter(x => !x.bebas).length)}%"></i></div></div>
+      ${nx ? `<button class="btn btn-white" ${nx.act}>${ic('play_arrow')} Langkah berikutnya</button>` : ''}</div>
+    ${infoLemah}
+    <div class="bl-minggu">${mg.map(m => `<div class="mg ${m.i === 0 ? 'now' : ''} ${m.i === nMg - 1 ? 'akhir' : ''}"><div class="mg-top"><b>Minggu ${m.i + 1}</b><span class="tiny muted">${blRentang(m.dari, Math.min(m.dari + 6 * 86400000, ujianT))}</span></div>
+      <ul>${m.item.map(x => `<li class="${x.done ? 'ok' : ''} ${x.bebas ? 'bebas' : ''}">${x.act ? `<a href="javascript:void(0)" class="jp" ${x.act}>${esc(x.t)}</a>` : esc(x.t)}</li>`).join('')}</ul></div>`).join('')}</div>`;
+}
+function blKosong() {
+  return `<div class="card"><div class="bl-kosong"><div class="ill">${ic('route')}</div><h3>Alur belajar sedang disiapkan Sensei</h3><p class="small muted">Sambil menunggu, mulai dari tiga langkah ini. Urutan ini sudah cukup untuk belajar setiap hari.</p></div>
+    <div class="bl-mulai3"><div class="m3"><span class="nomor">LANGKAH 1</span><b>Kerjakan 過去問 satu sesi</b><span class="small muted">Rasakan soal ujian asli, lalu baca TRIK JITU-nya.</span><button class="btn btn-red" data-go="m/soal" style="margin-top:auto">${ic('quiz')} Buka Bank Soal</button></div>
+      <div class="m3"><span class="nomor">LANGKAH 2</span><b>Hafal kosakata</b><span class="small muted">Mulai dari ★ kata prioritas.</span><button class="btn btn-primary" data-go="m/belajar" data-tab="kosakata" style="margin-top:auto">${ic('style')} Buka flash card</button></div>
+      <div class="m3"><span class="nomor">LANGKAH 3</span><b>Latihan cepat 20 soal</b><span class="small muted">Soal acak, pembahasan langsung setelah menjawab.</span><button class="btn btn-light" data-go="m/soal" style="margin-top:auto">${ic('shuffle')} Mulai latihan</button></div></div></div>`;
+}
+ACT.blTahap = el => { const k = 'blTh' + el.dataset.i; S.ui[k] = !S.ui[k]; render(false); };
+function blSensei() {
+  const B = S.boot; if (!B.alur || !B.alur.length) return '';
+  const nxt = langkahBerikut();
+  return `<div class="card"><h3>Langkah dari Sensei</h3><p class="small muted">Disusun pengajar di menu Alur Belajar.</p><div class="steps mt4">${B.alur.map(a => `<div class="step ${a.selesai ? 'done' : nxt && nxt.id === a.id ? 'now' : ''}" style="margin-bottom:20px"><div class="dot">${a.selesai ? ic('check') : a.langkah_ke}</div>
+    <div class="f1"><b>${furi(a.judul)}</b><p class="small muted mt1">${furi(a.deskripsi || '')}</p></div>
+    <button class="btn ${a.selesai ? 'btn-light' : 'btn-primary'} btn-sm" data-act="bukaItem" data-tipe="${esc(a.tipe_item)}" data-id="${esc(a.item_id)}">${a.selesai ? 'Buka lagi' : 'Mulai'}</button></div>`).join('')}</div></div>`;
+}
+/* Bagian atas: Belajar hari ini + langkah berikutnya + 3 angka + kartu menu */
+function blProgres() { try { const a = blSemuaLangkah(blStruktur()); return pct(a.filter(l => l.done).length, a.length); } catch (e) { return 0; } }
+function blAtas(tab, st) {
+  const B = S.boot, semua = blSemuaLangkah(st), dn = semua.filter(l => l.done).length;
+  const unitOk = [].concat(...st.tahap.map(t => t.units)).filter(u => u.langkah.every(l => l.done)).length;
+  const kh = (B.kosakata || []).filter(k => (B.kosakata_status || {})[k.id] === 'hafal').length;
+  let nxt = semua.find(l => !l.done && !(l.tipe === 'cek' && !l.buka));
+  if (blJalur() === 'kilat') { const x = blMingguKilat().mg[0].item.find(i => !i.done && i.act); nxt = x ? { judul: x.t, act: x.act, ico: 'bolt' } : nxt; }
+  const terj = (B.materi || []).filter(m => m.kelompok === 'terjemahan').length, ilu = (B.materi || []).filter(m => m.kelompok === 'ilustrasi').length;
+  const tabs = [['alur', 'route', 'Alur Belajar', 'Langkah demi langkah', `${dn}/${semua.length}`, 'k1'], ['materi', 'menu_book', 'Materi Terjemahan', 'Bahasa bayi, mudah dimengerti', terj, 'k2'], ['gambar', 'photo_library', 'Belajar Bergambar', 'Ilustrasi dan diagram', ilu, 'k3'], ['kosakata', 'style', 'Flash Card', 'Kosakata per 単元', (B.kosakata || []).length, 'k4']];
+  return `<section class="bl-hero"><div style="position:relative;z-index:1"><h1>Belajar hari ini</h1><p>Sedikit demi sedikit, tapi setiap hari. Kamu pasti bisa!</p>
+      ${nxt ? `<div class="bl-lanjut"><div class="no">${nxt.n ? `<small>単元</small>${nxt.n}` : ic(nxt.ico)}</div><div class="tx"><span class="tiny" style="opacity:.85">Langkah berikutnya</span><b class="jp">${furi(nxt.judul)}</b></div><button class="btn btn-white" ${nxt.act}>${ic('play_arrow')} Lanjut</button></div>` : ''}</div>
+    <div class="bl-stat3"><div class="s3"><b>${dn}<small>/${semua.length}</small></b><span>Langkah alur</span></div><div class="s3"><b>${unitOk}<small>/63</small></b><span>単元 selesai</span></div><div class="s3"><b>${kh}<small>/${(B.kosakata || []).length}</small></b><span>Kata hafal</span></div></div></section>
+    <nav class="bl-tabs" role="tablist">${tabs.map(t => `<button class="bl-tab ${tab === t[0] ? 'on' : ''}" role="tab" aria-selected="${tab === t[0]}" data-go="m/belajar" data-tab="${t[0]}"><span class="ic ${t[5]}">${ic(t[1])}</span><span><b>${t[2]}</b><span class="sub">${t[3]}</span></span><span class="n">${t[4]}</span></button>`).join('')}</nav>`;
+}
+function blAlurHTML(st) {
+  const adaUnit = st.tahap.some(t => t.units.length), jalur = blJalur(), u = blUjian();
+  const sw = `<div class="row wrap gap2" style="align-items:center"><span class="tiny muted">Jalur belajar${u.j ? ` · target ${esc(u.j.nama)}` : ''}:</span><div class="seg"><button class="${jalur === 'reguler' ? 'on' : ''}" data-act="jalur" data-v="reguler">Reguler</button><button class="${jalur === 'kilat' ? 'on' : ''}" data-act="jalur" data-v="kilat">Kilat</button></div></div>`;
+  const isi = jalur === 'kilat' ? blKilat(st) : adaUnit ? blReguler(st) : blKosong();
+  return `<div class="col gap4">${sw}${isi}${blSensei()}</div>`;
+}
 R['m/belajar'] = p => {
   const B = S.boot, tab = p.tab || S.ui.tabBelajar || 'alur'; S.ui.tabBelajar = tab; S.ui.title = 'Belajar';
-  const tabs = [['alur', 'route', 'Alur Belajar'], ['materi', 'picture_as_pdf', KELOMPOK_MATERI.terjemahan], ['gambar', 'image', KELOMPOK_MATERI.ilustrasi], ['kosakata', 'style', 'FLASH CARD KOSAKATA']];
-  const head = `<div class="tabs" role="tablist">${tabs.map(t => `<button class="tab ${tab === t[0] ? 'on' : ''}" role="tab" aria-selected="${tab === t[0]}" data-go="m/belajar" data-tab="${t[0]}">${ic(t[1])}${t[2]}</button>`).join('')}</div>`;
-  if (tab === 'alur') {
-    const tgt = {}; (B.target.target || []).forEach(x => tgt[x.id] = 1);
-    const nxt = langkahBerikut();
-    return head + `<div class="card card-lg"><div class="row-b"><div><h3>Peta Belajarmu</h3><p class="small muted">Ikuti urutan langkah. Tanda ✓ muncul otomatis saat selesai.</p></div>${ring(B.target.progres || 0, 56, 6, `<span style="font-size:13px">${B.target.progres || 0}%</span>`)}</div>
-      <div class="steps mt4">${B.alur.map(a => `<div class="step ${a.selesai ? 'done' : nxt && nxt.id === a.id ? 'now' : ''}" style="margin-bottom:20px"><div class="dot">${a.selesai ? ic('check') : a.langkah_ke}</div>
-        <div class="f1"><div class="row wrap"><b>${furi(a.judul)}</b>${tgt[a.id] && !a.selesai ? '<span class="chip amber">Target minggu ini</span>' : ''}${a.wajib ? '' : '<span class="chip ghost">opsional</span>'}</div>
-        <p class="small muted mt1">${furi(a.deskripsi || '')}</p><div class="row mt2"><span class="chip ghost">${ic(TIPE_IC[a.tipe_item] || 'circle')} ${TIPE_LBL[a.tipe_item] || a.tipe_item}</span><span class="tiny muted">±${a.bobot} bobot</span></div></div>
-        <button class="btn ${a.selesai ? 'btn-light' : 'btn-primary'} btn-sm" data-act="bukaItem" data-tipe="${esc(a.tipe_item)}" data-id="${esc(a.item_id)}">${a.selesai ? 'Buka lagi' : 'Mulai'}</button></div>`).join('') || '<div class="empty">Alur belajar belum disusun admin.</div>'}</div></div>`;
-  }
+  const st = blStruktur(), head = blAtas(tab, st);
+  if (tab === 'alur') return head + blAlurHTML(st);
   if (tab === 'materi' || tab === 'gambar') {
     const kel = tab === 'gambar' ? 'ilustrasi' : 'terjemahan';
     return head + matGrupHTML(kel, kel === 'ilustrasi' ? 'Belum ada materi bergambar.' : 'Belum ada materi terjemahan.');
@@ -1230,11 +1400,15 @@ function matKartu(m) {
 }
 function matKartuTangen(m, kamPilih) {
   const n = noTangen(m), t = TANGEN[n], ks = kamokuMateri(m);
-  return `<div class="card hov tap list-card" data-act="bukaMateri" data-id="${esc(m.id)}" role="button" tabindex="0" style="align-items:flex-start">
-      <div class="kbox ${m.selesai ? '' : 'navy'}" style="font-family:var(--f-head)">${m.selesai ? ic('check') : n}</div>
-      <div class="f1" style="min-width:0"><b class="jp" style="display:block;line-height:2">${furi(m.judul)}</b><span class="tiny muted">${esc(t[3])} · ${m.tipe === 'gambar' ? m.jumlah_gambar + ' gambar' : m.tipe === 'teks' ? 'Teks' : 'PDF'}</span>
-      <div class="row wrap mt1" style="gap:4px">${ks.map(k => `<span class="chip ${k === kamPilih ? 'navy' : 'pale'} jp">${esc(k)}</span>`).join('')}</div></div>
-      ${m.selesai ? `<span class="chip ok">${ic('check')} Selesai</span>` : ic('chevron_right')}</div>`;
+  return `<div class="bl-buku ${m.selesai ? 'done' : ''}" data-act="bukaMateri" data-id="${esc(m.id)}" role="button" tabindex="0">
+      <div class="cov"><small>単元</small><b>${n}</b></div>
+      <div class="tx"><b class="jp">${furi(m.judul)}</b><span class="id">${esc(t[3])} · ${m.tipe === 'gambar' ? m.jumlah_gambar + ' gambar' : m.tipe === 'teks' ? 'Teks' : 'PDF'}</span>
+      <div class="tags">${ks.map(k => `<span class="chip ${k === kamPilih ? 'navy' : 'pale'} jp">${esc(k)}</span>`).join('')}</div>
+      <div class="prog">${m.selesai ? `<span class="chip ok">${ic('check')} Selesai</span>` : `<span class="chip red">Baca sekarang</span>`}</div></div></div>`;
+}
+function matKartuKunci(n) {
+  const t = TANGEN[n];
+  return `<div class="bl-buku lock"><div class="cov"><small>単元</small><b>${n}</b></div><div class="tx"><b class="jp">${esc(t[2])}</b><span class="id">${esc(t[3])}</span><div class="prog">${ic('lock_clock')} Segera hadir</div></div></div>`;
 }
 function matKartuGaleri(m, kamPilih) {
   const n = noTangen(m), t = TANGEN[n], ks = kamokuMateri(m);
@@ -1255,11 +1429,16 @@ function matGrupHTML(kel, kosongLbl) {
   const bar = `<div class="card col gap2 mb3"><div class="row wrap gap2" style="align-items:center"><div class="seg">${[['', 'Semua'], ['A', 'Aパート'], ['B', 'Bパート'], ['C', 'Cパート']].map(t => `<button class="${part === t[0] ? 'on' : ''}" data-act="matPart" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
     <select class="inp jp" id="matKam" style="max-width:260px;border-radius:999px;margin-left:auto" aria-label="Filter 科目"><option value="">Semua 科目</option>${kamAda.map(k => `<option value="${esc(k)}" ${k === kam ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
     <span class="tiny muted">${list.length} dari ${semua.length} materi${part ? ' · ' + part + 'パート' : ''}${kam ? ' · terkait ' + esc(kam) : ''}. Label 科目 menunjukkan 科目 ujian yang memakai materi ini.</span></div>`;
+  if (kel === 'terjemahan' && !part && !kam) {
+    const adaN = {}, setsu = {}; unit.forEach(m => { adaN[noTangen(m)] = 1; setsu[TANGEN[noTangen(m)][1]] = 1; });
+    for (let n = 1; n < TANGEN.length; n++) if (!adaN[n] && setsu[TANGEN[n][1]]) unit.push({ lock: true, n });
+    unit.sort((a, b) => (a.lock ? a.n : noTangen(a)) - (b.lock ? b.n : noTangen(b)));
+  }
   let html = '', r0 = '', s0 = '';
-  unit.forEach(m => { const t = TANGEN[noTangen(m)];
+  unit.forEach(m => { const t = TANGEN[m.lock ? m.n : noTangen(m)];
     if (t[0] !== r0) { if (r0) html += '</div>'; html += `<div class="mat-grup mb4"><h3 class="jp mb1">${esc(t[0])}</h3><p class="tiny muted mb2">${esc(RYOIKI_ID[t[0]] || '')}</p>`; r0 = t[0]; s0 = ''; }
     if (t[1] !== s0) { if (s0) html += '</div>'; html += `<div class="sec-title small jp mt2 mb2">${esc(t[1])}</div><div class="grid ${kel === 'ilustrasi' ? 'g3' : 'g2'} mb2">`; s0 = t[1]; }
-    html += kel === 'ilustrasi' ? matKartuGaleri(m, kam) : matKartuTangen(m, kam); });
+    html += m.lock ? matKartuKunci(m.n) : kel === 'ilustrasi' ? matKartuGaleri(m, kam) : matKartuTangen(m, kam); });
   if (unit.length) html += '</div></div>';
   if (lain.length) html += `<div class="mat-grup mb4"><h3 class="mb2">Materi lainnya</h3>` + KAMOKU_RESMI.concat(['総合問題']).map(k => { const it = lain.filter(m => kamokuMateri(m)[0] === k); return it.length ? `<h4 class="jp mb2 mt2">${kanaHead(k)}</h4><div class="grid g3">${it.map(matKartu).join('')}</div>` : ''; }).join('') + `${lain.filter(m => !kamokuMateri(m).length).length ? `<div class="grid g3 mt2">${lain.filter(m => !kamokuMateri(m).length).map(matKartu).join('')}</div>` : ''}</div>`;
   return bar + (html || '<div class="card empty">Tidak ada materi untuk pilihan ini.</div>');
@@ -1778,7 +1957,8 @@ ACT.ulangSalah = async () => {
   try { const soal = await lengkapiKasus(await API.call('m.soal.ids', { ids }) || []); if (!soal.length) return toast('Pembahasan soal ini belum dibuka.', 'warn'); mulaiLatihanBebas(soal, 'Ulangi soal yang salah', 'ulang_salah'); } catch (e) { toast(e.message, 'err'); }
 };
 function mulaiLatihanBebas(soal, label, tag) {
-  S.quiz = { paket_id: '', tag, label, jenis: 'latihan', mode: 'latihan', soal, idx: 0, jawab: {}, ragu: {}, cek: {}, terjemah: !!LS.get('gp_terjemah'), mulai: new Date().toISOString(), deadline: 0 };
+  S.quiz = { paket_id: '', tag, label, jenis: 'latihan', mode: 'latihan', soal, idx: 0, jawab: {}, ragu: {}, cek: {}, terjemah: !!LS.get('gp_terjemah'), mulai: new Date().toISOString(), deadline: 0, alurKey: S.alurNext || '' };
+  S.alurNext = null;
   simpanKuis(); go('m/kuis');
 }
 function simpanKuis() { if (S.quiz && !(S.quiz.coba && S.quiz.mode === 'review')) LS.set(S.quiz.coba ? 'gp_coba_quiz' : 'gp_quiz', S.quiz); }
@@ -1856,6 +2036,7 @@ async function selesaiKuis(paksa) {
   const lokal = hitungLokal(Q);
   if (Q.mode === 'latihan') {
     S.hasil = Object.assign(lokal, { label: Q.label, soal: Q.soal, garis_aman: S.boot.garis_aman, sesi: Q.sesi || '', paket_id: Q.paket_id, mode: Q.mode });
+    if (Q.alurKey) tandaiAlur(Q.alurKey);
     tambahHasilLokal(Q, lokal); go('m/hasil', {}, { replace: true });
     API.call('m.ujian.selesai', payload, { silent: true }).then(() => muatBoot(true)).catch(() => antrekanHasil(payload));
     return;
