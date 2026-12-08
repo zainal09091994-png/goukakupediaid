@@ -1243,9 +1243,9 @@ const kanaHead = k => furi(KANA[k] ? '｜' + k + '《' + KANA[k] + '》' : k);
 /* Pengaturan tampilan per layar: terjemahan & furigana (tersimpan di perangkat) */
 function tgGet(k) { const d = k === 'soal' ? { terj: false, furi: true } : { terj: true, furi: true }; return Object.assign(d, LS.get('gp_tg_' + k) || {}); }
 function tgCls(k) { const t = tgGet(k); return (t.furi ? '' : 'nofuri ') + (t.terj ? '' : 'noterj'); }
-function togBar(k) {
+function togBar(k, mini) {
   const t = tgGet(k);
-  return `<div class="tg-bar" role="group" aria-label="Pengaturan tampilan">
+  return `<div class="tg-bar${mini ? ' mini' : ''}" role="group" aria-label="Pengaturan tampilan">
     <button class="tg ${t.terj ? 'on' : ''}" aria-pressed="${t.terj}" data-act="togTg" data-k="${k}" data-f="terj">${ic('translate')} Terjemahan ${t.terj ? 'ON' : 'OFF'}</button>
     <button class="tg ${t.furi ? 'on' : ''}" aria-pressed="${t.furi}" data-act="togTg" data-k="${k}" data-f="furi">${ic('text_fields')} Furigana ${t.furi ? 'ON' : 'OFF'}</button></div>`;
 }
@@ -1863,17 +1863,16 @@ function kunciBenar(pilih, kunci) { if (pilih === undefined || pilih === null ||
       ${o.noLapor ? '' : `<button class="btn-ico sm" data-act="lapor" data-tipe="${tampil ? 'pembahasan' : 'soal'}" data-id="${esc(q.id)}" aria-label="Laporkan soal">${ic('flag')}</button>`}</div>
     <div class="q-text">${furi(q.soal_jp)}</div>
     ${q.gambar ? `<img src="${esc(q.gambar)}" alt="Gambar soal" loading="lazy" style="border-radius:12px;max-height:340px;object-fit:contain;background:#fff">` : ''}
-    <button class="btn btn-light btn-sm" style="align-self:flex-start" data-act="terjemah">${ic('translate')} ${o.terjemah ? 'Sembunyikan' : 'Tampilkan'} terjemahan Indonesia</button>
     ${o.terjemah ? `<div class="trans"><div class="tiny bold" style="color:var(--c-primary-2);text-transform:uppercase;letter-spacing:.05em">Arti bahasa Indonesia</div>${esc(q.soal_id)}</div>` : ''}
     <div class="tiny bold muted" style="letter-spacing:.06em">PILIHAN JAWABAN (${q.pilihan.length} OPSI)</div>
     <div class="opts" role="radiogroup">${q.pilihan.map((p, i) => {
       const n = String(i + 1), ok = tampil && kunciBenar(n, kunci), bad = tampil && pilih === n && !kunciBenar(n, kunci), sel = !tampil && pilih === n;
       return `<button class="opt ${ok ? 'ok' : bad ? 'bad' : sel ? 'sel' : ''}" role="radio" aria-checked="${pilih === n}" data-act="jawab" data-v="${n}" ${tampil ? 'disabled' : ''}>
         <span class="n">${ok ? '✓' : bad ? '✕' : n}</span><span class="f1">${ok || bad ? `<span class="tiny bold" style="color:${ok ? 'var(--c-ok)' : 'var(--c-bad)'}">${ok ? 'KUNCI JAWABAN BENAR (正解)' : 'JAWABAN KAMU (KURANG TEPAT)'}</span>` : ''}
-        <span class="jp">${furi(p.jp)}</span>${(o.terjemah || tampil) && p.id ? `<span class="id">${esc(p.id)}</span>` : ''}</span></button>`;
+        <span class="jp">${furi(p.jp)}</span>${o.terjemah && p.id ? `<span class="id">${esc(p.id)}</span>` : ''}</span></button>`;
     }).join('')}</div>
     ${o.navBantu && tampil && (an.length || adaTrik(q)) ? `<div class="row gap2 wrap">${an.length ? `<button class="btn btn-light btn-sm" data-act="lihatBagian" data-t="#bagian-analisa">${ic('arrow_downward')} Lihat analisa</button>` : ''}${adaTrik(q) ? `<button class="btn btn-light btn-sm" data-act="lihatBagian" data-t="#bagian-trik">${ic('arrow_downward')} Lihat TRIK JITU</button>` : ''}</div>` : ''}
-    ${tampil && an.length ? `<div class="col gap2 bagian" id="bagian-analisa"><div class="row-b"><div class="tiny bold muted" style="letter-spacing:.06em">ANALISA SETIAP PILIHAN (○×)</div><button class="btn-ico sm" data-act="lipatBagian" data-b="an" aria-label="Lipat atau buka analisa">${ic(S.ui.lipat && S.ui.lipat.an ? 'expand_more' : 'expand_less')}</button></div><div class="bagian-isi" ${S.ui.lipat && S.ui.lipat.an ? 'hidden' : ''}>${an.map(a => `<div class="an"><span class="mk ${a.ok ? 'o' : 'x'}">${a.ok ? '○' : '×'}</span><div><b>${a.n}.</b> <span class="jp">${furi(a.jp)}</span><div class="muted small">${esc(a.id)}</div></div></div>`).join('')}</div></div>` : ''}
+    ${tampil && an.length ? `<div class="col gap2 bagian" id="bagian-analisa"><div class="row-b"><div class="tiny bold muted" style="letter-spacing:.06em">ANALISA SETIAP PILIHAN (○×)</div><button class="btn-ico sm" data-act="lipatBagian" data-b="an" aria-label="Lipat atau buka analisa">${ic(S.ui.lipat && S.ui.lipat.an ? 'expand_more' : 'expand_less')}</button></div><div class="bagian-isi" ${S.ui.lipat && S.ui.lipat.an ? 'hidden' : ''}>${an.map(a => `<div class="an"><span class="mk ${a.ok ? 'o' : 'x'}">${a.ok ? '○' : '×'}</span><div><b>${a.n}.</b> <span class="jp">${furi(a.jp)}</span><div class="muted small terj">${esc(a.id)}</div></div></div>`).join('')}</div></div>` : ''}
   </article>`;
 }
 function adaTrik(q) { const t = q.trik || {}; return !!(t.kata_kunci || t.rumus_cepat || t.jembatan || t.jebakan); }
@@ -1884,12 +1883,11 @@ function trikHTML(q) {
   if (!t.kata_kunci && !t.rumus_cepat && !t.jembatan && !t.jebakan) return '';
   const part = (cls, chip, sub, txt, id) => txt ? `<div class="tk-part">
       <div class="tk-row"><span class="tk-chip tk-${cls}">${chip}</span><span class="tk-sub">${furi(sub)}</span></div>
-      <div class="tk-jp">${md(txt)}</div>${id ? `<div class="tk-id trik-id">${md(id)}</div>` : ''}</div>` : '';
+      <div class="tk-jp">${md(txt)}</div>${id ? `<div class="tk-id trik-id terj">${md(id)}</div>` : ''}</div>` : '';
   const kosa = ks.length ? `<div class="tk-kosa mt3"><div class="tiny bold" style="letter-spacing:.06em">KOSAKATA PENTING</div>${ks.map(k => `<span class="vchip"><b>${furi(k.jp)}</b>${k.arti ? ' <span class="terj">' + esc(k.arti) + '</span>' : ''}</span>`).join('')}</div>` : '';
   const tutup = !!(S.ui.lipat && S.ui.lipat.trik);
   return `<section class="trik tk-box ${tgCls('soal')}" id="bagian-trik" aria-label="TRIK JITU">
     <div class="tk-head"><span class="tk-bolt">⚡</span><b>TRIK JITU</b><span class="tk-brand">GOUKAKU PEDIA ID</span><span class="tk-bar">｜</span><span class="tk-jphead">${furi('｜合格《ごうかく》への｜近道《ちかみち》')}</span><button class="btn-ico sm tk-lipat" data-act="lipatBagian" data-b="trik" aria-label="Lipat atau buka TRIK JITU" style="margin-left:auto;color:#fff">${ic(tutup ? 'expand_more' : 'expand_less')}</button></div>
-    <div class="tk-toggle">${togBar('soal')}</div>
     <div class="tk-body" ${tutup ? 'hidden' : ''}>${part('k', '★ KATA KUNCI', '｜キーワード', t.kata_kunci, t.kata_kunci_id)}${part('r', '❶ RUMUS CEPAT', '｜答《こた》えを｜出《だ》す｜近道《ちかみち》', t.rumus_cepat, t.rumus_cepat_id)}${part('j', '◆ JEMBATAN INGATAN', '｜覚《おぼ》え｜方《かた》', t.jembatan, t.jembatan_id)}${part('a', '! AWAS JEBAKAN', '｜注意《ちゅうい》', t.jebakan, t.jebakan_id)}${kosa}</div>
     <div class="tk-foot" ${tutup ? 'hidden' : ''}><span>#GoukakuPediaID</span>｜Teman Belajar Kamu｜<span class="tk-red">${furi('｜合格《ごうかく》まで｜一緒《いっしょ》に！')}</span></div>
   </section>`;
@@ -2047,11 +2045,11 @@ function kuisHTML(Q) {
   const pn = pakaiNomor(Q.soal);
   const nav = `<div class="qnav">${Q.soal.map((s, i) => { const j = Q.jawab[s.id]; let c = ''; if (review || (!ujian && Q.cek[s.id])) c = j === undefined ? '' : kunciBenar(j, s.kunci) ? 'ok' : 'bad'; else if (j !== undefined) c = 'ans'; return `<button class="${c} ${i === Q.idx ? 'cur' : ''} ${Q.ragu[s.id] ? 'ragu' : ''}" data-act="keSoal" data-i="${i}" aria-label="Soal ${noSoal(Q.soal, i, pn)}">${noSoal(Q.soal, i, pn)}</button>`; }).join('')}</div>`;
   const top = `<div class="q-top"><div class="card row-b wrap" style="padding:10px 14px"><div class="row wrap gap2"><span class="chip jp">${esc(Q.jenis)}</span><b class="small">Soal ${noSoal(Q.soal, Q.idx, pn)}${pn ? ` <span class="tiny muted">(${Q.idx + 1} dari ${n})</span>` : ` dari ${n}`}</b>${ujian ? `<span class="tiny muted">${dijawab} dijawab</span>` : ''}</div>
-    <div class="row gap2">${ujian ? `<button class="btn btn-light btn-sm" data-act="ragu">${ic('flag', Q.ragu[q.id] ? 'fill' : '')} <span style="color:${Q.ragu[q.id] ? 'var(--c-amber)' : 'inherit'}">Ragu-ragu</span></button><span class="timer" id="qTimer" aria-live="off">${ic('timer')}<span>--:--</span></span>` : review ? '<span class="chip pale">Mode pembahasan</span>' : `<span class="chip ok">${ic('bolt')} Pembahasan langsung</span>`}</div></div></div>`;
+    <div class="row gap2 wrap">${togBar('soal', 1)}${ujian ? `<button class="btn btn-light btn-sm" data-act="ragu">${ic('flag', Q.ragu[q.id] ? 'fill' : '')} <span style="color:${Q.ragu[q.id] ? 'var(--c-amber)' : 'inherit'}">Ragu-ragu</span></button><span class="timer" id="qTimer" aria-live="off">${ic('timer')}<span>--:--</span></span>` : review ? '<span class="chip pale">Mode pembahasan</span>' : `<span class="chip ok">${ic('bolt')} Pembahasan langsung</span>`}</div></div></div>`;
   const side = `<div class="col gap3">${sudah ? trikHTML(q) || '<div class="card small muted">TRIK JITU untuk soal ini belum tersedia.</div>' : ''}
     <div class="card col gap3 ${sudah ? 'only-d' : ''}"><div class="row-b"><b class="small">Navigasi Cepat (${rentangNo(Q.soal, pn)})</b>${ujian ? '' : `<span class="tiny muted">${Object.keys(Q.cek).length}/${n} dibahas</span>`}</div>${nav}
       ${review ? '' : `<button class="btn ${ujian ? 'btn-red' : 'btn-primary'} btn-block" data-act="selesaiKuis">${ic('flag')} ${ujian ? 'Selesai & Kumpulkan' : 'Selesai Latihan'}</button>`}</div></div>`;
-  return `<div class="${tgCls('soal')}">${togBar('soal')}${top}<div class="qwrap"><div class="col gap3">${soalHTML(q, { pilih: Q.jawab[q.id], tampilKunci: sudah, terjemah: terj, nomor: noSoal(Q.soal, Q.idx, pn), navBantu: true, noLapor: !!Q.coba })}</div>${side}</div>
+  return `<div class="${tgCls('soal')}">${top}<div class="qwrap"><div class="col gap3">${soalHTML(q, { pilih: Q.jawab[q.id], tampilKunci: sudah, terjemah: terj, nomor: noSoal(Q.soal, Q.idx, pn), navBantu: true, noLapor: !!Q.coba })}</div>${side}</div>
     <div class="qbar"><button class="btn btn-light" data-act="qNav" data-d="-1" ${Q.idx === 0 ? 'disabled' : ''}>${ic('arrow_back')}<span class="only-d">Sebelumnya</span></button>
       <button class="btn btn-light only-m" data-act="daftarSoal">${ic('grid_view')} Daftar Soal</button>
       ${Q.idx < n - 1 ? `<button class="btn btn-primary" data-act="qNav" data-d="1"><span>Berikutnya</span>${ic('arrow_forward')}</button>` : review ? `<button class="btn btn-primary" data-act="${Q.coba ? 'cobaKeHasil' : 'back'}">Selesai ${ic('check')}</button>` : `<button class="btn ${ujian ? 'btn-red' : 'btn-primary'}" data-act="selesaiKuis">Selesai ${ic('flag')}</button>`}</div></div>`;
