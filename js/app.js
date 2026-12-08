@@ -937,7 +937,7 @@ function cariIndex() {
   const B = S.boot; if (!B) return null;
   const n = s => String(s || '').toLowerCase();
   const mat = B.materi.map(m => ({ j: 'materi', id: m.id, t: plainJP(m.judul), s: (kamokuMateri(m)[0] || m.kamoku || '') + (m.tipe ? ' · ' + m.tipe.toUpperCase() : ''), h: n(plainJP(m.judul) + ' ' + kanaJP(m.judul) + ' ' + ROMA(kanaJP(m.judul)) + ' ' + (m.kamoku || '')) }));
-  const kos = B.kosakata.map(k => ({ j: 'kosakata', id: k.id, t: plainJP(k.jp), r: kanaJP(k.jp), s: k.arti || '', h: n(plainJP(k.jp) + ' ' + kanaJP(k.jp) + ' ' + ROMA(kanaJP(k.jp)) + ' ' + (k.arti || '') + ' ' + plainJP(k.cjp) + ' ' + (k.cid || '')) }));
+  const kos = B.kosakata.filter(k => k.jp).map(k => ({ j: 'kosakata', id: k.id, t: plainJP(k.jp), r: kanaJP(k.jp), s: k.arti || '', h: n(plainJP(k.jp) + ' ' + kanaJP(k.jp) + ' ' + ROMA(kanaJP(k.jp)) + ' ' + (k.arti || '') + ' ' + plainJP(k.cjp) + ' ' + (k.cid || '')) }));
   const pk = B.paket_soal.map(p => ({ j: 'paket', id: p.id, t: plainJP(p.nama), s: p.jenis + ' · ' + p.jumlah + ' soal', h: n(plainJP(p.nama) + ' ' + p.jenis) }));
   const soal = [], lihat = {}, pids = {};
   const tambah = (pid, d) => {
@@ -1038,8 +1038,53 @@ async function muatBoot(silent = false) {
   }
 }
 /* Hitung ulang status alur & target di HP (instan, tanpa menunggu server) */
+/* ---------- Kosakata ringan (Des 2026) ----------
+ * Saat login server hanya mengirim indeks kecil: id, 科目, 単元, ★ (B.kosakata = {v, g}).
+ * Isi kata (bacaan, arti, contoh) diambil per dek saat dibutuhkan lalu disimpan di HP (gp_kosa_d).
+ * Server lama (B.kosakata = array lengkap) tetap didukung. */
+let KD = LS.get('gp_kosa_d') || { v: '', w: {} };
+const _kosaCoba = {};
+let _kosaJalan = null;
+const KOSA_P = {
+  get jp() { const w = KD.w[this.id]; return w ? w[0] || '' : ''; },
+  get arti() { const w = KD.w[this.id]; return w ? w[1] || '' : ''; },
+  get cjp() { const w = KD.w[this.id]; return w ? w[2] || '' : ''; },
+  get cid() { const w = KD.w[this.id]; return w ? w[3] || '' : ''; },
+  get img() { const w = KD.w[this.id]; return w ? w[4] || '' : ''; },
+  get ada() { return !!KD.w[this.id]; }
+};
+const kAda = k => ('ada' in k) ? k.ada : true;
+function kosaSiap(B) {
+  const c = B.kosakata && B.kosakata.g ? B.kosakata : B.kosa_c;
+  if (!c || !c.g) { if (!Array.isArray(B.kosakata)) B.kosakata = []; return; }
+  if (B.kosa_c === c && Array.isArray(B.kosakata)) return;
+  if (KD.v !== c.v) { KD = { v: c.v, w: {} }; LS.set('gp_kosa_d', KD); }
+  const arr = [];
+  c.g.forEach(g => String(g[3]).split(',').forEach((suf, i) => {
+    const k = Object.create(KOSA_P); k.id = g[2] + suf; k.kamoku = g[0]; k.tangen = g[1]; k.penting = String(g[4]).charAt(i) === '1'; arr.push(k);
+  }));
+  B.kosa_c = c;
+  Object.defineProperty(B, 'kosakata', { value: arr, enumerable: false, writable: true, configurable: true });
+}
+async function kosaMuat(ids) {
+  if (!S.boot || !S.boot.kosa_c) return;
+  const perlu = [...new Set(ids)].filter(id => !KD.w[id] && !_kosaCoba[id]);
+  for (let i = 0; i < perlu.length; i += 800) {
+    const part = perlu.slice(i, i + 800);
+    const r = await API.call('m.kosa.detail', { ids: part }, { silent: true });
+    part.forEach(id => { _kosaCoba[id] = 1; });
+    if (r.v && r.v !== KD.v) { KD = { v: r.v, w: {} }; idle(() => muatBoot(true)); }
+    Object.assign(KD.w, r.w || {});
+  }
+  if (perlu.length) LS.set('gp_kosa_d', KD);
+}
+function kosaPastikan(ids, lalu) {
+  if (_kosaJalan) return;
+  _kosaJalan = kosaMuat(ids).catch(e => toast((e && e.message) || 'Gagal memuat kosakata', 'err')).finally(() => { _kosaJalan = null; (lalu || (() => render(false)))(); });
+}
 function recalcLocal() {
   const B = S.boot; if (!B) return;
+  kosaSiap(B);
   const mat = {}, pk = {}, zm = {}; B.materi.forEach(m => { if (m.selesai) mat[m.id] = 1; }); B.hasil.forEach(h => pk[h.paket_soal_id] = 1); B.zoom.forEach(z => { if (z.ditonton || z.hadir) zm[z.id] = 1; });
   let tot = 0, dn = 0;
   B.alur.forEach(a => {
@@ -1440,7 +1485,6 @@ R['m/belajar'] = p => {
   }
   // FLASH CARD KOSAKATA
   const kam = S.ui.kamoku || '', q = (S.ui.qKosa || '').toLowerCase(), stt = B.kosakata_status;
-  const daftar = B.kosakata.filter(k => (!kam || k.kamoku === kam) && (!q || (plainJP(k.jp) + k.jp + k.arti + plainJP(k.cjp)).toLowerCase().indexOf(q) > -1));
   const semua = B.kosakata.filter(k => !kam || k.kamoku === kam);
   const hafal = semua.filter(k => stt[k.id] === 'hafal').length, belum = semua.filter(k => stt[k.id] === 'belum').length, pent = semua.filter(k => k.penting).length;
   const kams = urutKamoku(B.kosakata);
@@ -1450,7 +1494,7 @@ R['m/belajar'] = p => {
     ${dekKosaHTML(kam)}
     <div class="row gap2 wrap mt3"><div class="search f1" style="min-width:220px">${ic('search')}<input class="inp" id="qKosa" placeholder="Cari kanji, bacaan, atau arti…" value="${esc(S.ui.qKosa || '')}" aria-label="Cari kosakata"></div>
       <select class="inp" style="max-width:260px;border-radius:999px" data-act="" id="kamKosa" aria-label="Filter 科目"><option value="">Semua 科目</option>${kams.map(k => `<option value="${esc(k)}" ${k === kam ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
-    <div class="col gap2 mt3" id="listKosa">${kosaGrup(daftar, kam)}</div></div>`;
+    <div class="col gap2 mt3" id="listKosa">${kosaDaftarHTML(kam, S.ui.qKosa || '')}</div></div>`;
 };
 const TIPE_IC = { materi: 'picture_as_pdf', gambar: 'image', kosakata: 'style', paket_soal: 'quiz', zoom: 'videocam' };
 const TIPE_LBL = { materi: 'Materi', gambar: 'Gambar', kosakata: 'Kosakata', paket_soal: 'Paket soal', zoom: 'Kelas Zoom' };
@@ -1508,7 +1552,7 @@ function matGrupHTML(kel, kosongLbl) {
 }
 ACT.matPart = el => { S.ui.matPart = el.dataset.v || ''; render(false); };
 const tgKosa = k => { const n = num(k.tangen); return TANGEN[n] ? n : 0; };
-const cocokKosa = f => k => (!f.tg || tgKosa(k) === +f.tg) && (!f.pen || k.penting) && (!f.kam || k.kamoku === f.kam || (tgKosa(k) && TANGEN[tgKosa(k)][4].some(i => KAMOKU_RESMI[i - 1] === f.kam)));
+const cocokKosa = f => k => (!f.ks || (!tgKosa(k) && k.kamoku === f.ks)) && (!f.tg || tgKosa(k) === +f.tg) && (!f.pen || k.penting) && (!f.kam || k.kamoku === f.kam || (tgKosa(k) && TANGEN[tgKosa(k)][4].some(i => KAMOKU_RESMI[i - 1] === f.kam)));
 function dekKosaHTML(kam) {
   const B = S.boot, stt = B.kosakata_status, kartu = [];
   const dek = (judul, sub, list, data) => { const h = list.filter(k => stt[k.id] === 'hafal').length, b = list.filter(k => stt[k.id] === 'belum').length, p = pct(h, list.length);
@@ -1518,8 +1562,11 @@ function dekKosaHTML(kam) {
   if (pen.length) kartu.push(dek(`<span style="color:var(--c-red)">★ Kata prioritas</span>`, kam || 'Semua 単元', pen, `data-pen="1" data-kam="${esc(kam)}"`));
   const per = {}; B.kosakata.forEach(k => { const n = tgKosa(k); if (n && (!kam || cocokKosa({ kam })(k))) (per[n] = per[n] || []).push(k); });
   Object.keys(per).sort((a, b) => a - b).forEach(n => kartu.push(dek(`単元${n} ${esc(TANGEN[n][2])}`, TANGEN[n][3], per[n], `data-tg="${n}"`)));
-  if (!kartu.length) return '';
-  return `<div class="row-b mt3 mb2"><h3 class="sec-title">Pilih dek flash card</h3><span class="tiny muted">Per 単元 buku</span></div><div class="grid g3">${kartu.join('')}</div>`;
+  const perK = {}; B.kosakata.forEach(k => { if (!tgKosa(k) && k.kamoku && (!kam || k.kamoku === kam)) (perK[k.kamoku] = perK[k.kamoku] || []).push(k); });
+  const soal = urutKamoku(Object.keys(perK).map(x => ({ kamoku: x }))).filter(x => perK[x]).map(x => dek(`Kosakata Soal · ${esc(x)}`, 'Dari soal ujian', perK[x], `data-ks="${esc(x)}"`));
+  if (!kartu.length && !soal.length) return '';
+  return (kartu.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Pilih dek flash card</h3><span class="tiny muted">Per 単元 buku</span></div><div class="grid g3">${kartu.join('')}</div>` : '')
+    + (soal.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Kosakata dari soal ujian</h3><span class="tiny muted">Per 科目</span></div><div class="grid g3">${soal.join('')}</div>` : '');
 }
 function kosaList(daftar) {
   const stt = S.boot.kosakata_status;
@@ -1527,27 +1574,51 @@ function kosaList(daftar) {
     <div class="f1"><div class="row wrap"><span class="jp" style="font-size:19px;font-weight:700;line-height:2">${furi(k.jp)}</span>${k.penting ? '<span class="chip red">★ Prioritas</span>' : ''}${tgKosa(k) ? `<span class="chip pale">単元${tgKosa(k)}</span>` : ''}</div><div class="small muted terj">${esc(k.arti)}</div>${k.cjp ? `<div class="tiny mt1 jp" style="line-height:2">${furi(k.cjp)}</div>` : ''}${k.cid ? `<div class="tiny muted terj">${esc(k.cid)}</div>` : ''}</div>
     <div class="col gap1" style="align-items:flex-end"><button class="btn-ico sm" data-act="lapor" data-tipe="kosakata" data-id="${esc(k.id)}" aria-label="Laporkan">${ic('flag')}</button></div></div>`; }).join('') || '<div class="card empty">Tidak ada kata yang cocok.</div>';
 }
+/* Daftar kata: tampil setelah memilih 科目 atau mengetik kata; isi kata dimuat bila belum ada di HP */
+function kosaDaftarHTML(kam, q) {
+  const B = S.boot;
+  if (!kam && !q) return '<div class="card empty small">Pilih 科目 di atas, atau ketik kata yang dicari, untuk melihat daftar kata.</div>';
+  const calon = B.kosakata.filter(k => !kam || k.kamoku === kam);
+  const kurang = calon.filter(k => !kAda(k) && !_kosaCoba[k.id]);
+  if (kurang.length) {
+    kosaPastikan(kurang.map(k => k.id), () => { const el = $('#listKosa'); if (el) el.innerHTML = kosaDaftarHTML(S.ui.kamoku || '', S.ui.qKosa || ''); });
+    return '<div class="card empty small">Memuat daftar kata…</div>';
+  }
+  const s = String(q || '').toLowerCase();
+  const daftar = calon.filter(k => kAda(k) && (!s || (plainJP(k.jp) + k.jp + k.arti + plainJP(k.cjp)).toLowerCase().indexOf(s) > -1));
+  const n = S.ui.kosaN || 60;
+  const tampil = daftar.slice(0, n);
+  const isi = kam ? kosaList(tampil) : urutKamoku(tampil).filter(x => tampil.some(k => k.kamoku === x)).map(x => `<div class="mat-grup mb3"><h3 class="jp mb2">${kanaHead(x)}</h3><div class="col gap2">${kosaList(tampil.filter(k => k.kamoku === x))}</div></div>`).join('') || '<div class="card empty">Tidak ada kata yang cocok.</div>';
+  return isi + (daftar.length > n ? `<button class="btn btn-light btn-block mt2" data-act="kosaLagi">Tampilkan lebih banyak (${daftar.length - n} kata lagi)</button>` : '');
+}
+ACT.kosaLagi = () => { S.ui.kosaN = (S.ui.kosaN || 60) + 60; const el = $('#listKosa'); if (el) el.innerHTML = kosaDaftarHTML(S.ui.kamoku || '', S.ui.qKosa || ''); };
 /* Daftar kosakata: satu 科目 jika difilter, selain itu dikelompokkan 12 科目 */
 function kosaGrup(daftar, kam) {
   if (kam) return kosaList(daftar);
   return urutKamoku(daftar).map(k => { const items = daftar.filter(x => x.kamoku === k); return `<div class="mat-grup mb3"><h3 class="jp mb2">${kanaHead(k)}</h3>${items.length ? `<div class="col gap2">${kosaList(items)}</div>` : '<p class="tiny muted">Belum ada kosakata untuk 科目 ini.</p>'}</div>`; }).join('');
 }
 AFTER['m/belajar'] = () => {
-  const q = $('#qKosa'); if (q) q.addEventListener('input', debounce(() => { S.ui.qKosa = q.value; const B = S.boot, kam = S.ui.kamoku || '', s = q.value.toLowerCase(); $('#listKosa').innerHTML = kosaGrup(B.kosakata.filter(k => (!kam || k.kamoku === kam) && (!s || (plainJP(k.jp) + k.jp + k.arti + plainJP(k.cjp)).toLowerCase().indexOf(s) > -1)), kam); }, 200));
-  const k = $('#kamKosa'); if (k) k.addEventListener('change', () => { S.ui.kamoku = k.value; render(false); });
+  const q = $('#qKosa'); if (q) q.addEventListener('input', debounce(() => { S.ui.qKosa = q.value; S.ui.kosaN = 60; $('#listKosa').innerHTML = kosaDaftarHTML(S.ui.kamoku || '', q.value); }, 200));
+  const k = $('#kamKosa'); if (k) k.addEventListener('change', () => { S.ui.kamoku = k.value; S.ui.kosaN = 60; render(false); });
   const mk = $('#matKam'); if (mk) mk.addEventListener('change', () => { S.ui.matKam = mk.value; render(false); });
 };
 
 /* ---------- Flashcard (kartu hafalan) ---------- */
-ACT.modeHafalan = el => {
+ACT.modeHafalan = async el => {
   const d = (el && el.dataset) || {}, B = S.boot, stt = B.kosakata_status, deck = [];
-  const f = { tg: d.tg || '', pen: d.pen || '', kam: d.tg ? '' : (d.kam !== undefined ? d.kam : S.ui.kamoku || '') };
-  const label = f.tg ? `単元${f.tg} ${TANGEN[f.tg][2]}` : f.pen ? '★ Kata prioritas' + (f.kam ? ' · ' + f.kam : '') : (f.kam || 'Semua 科目');
+  const f = { tg: d.tg || '', pen: d.pen || '', ks: d.ks || '', kam: d.tg || d.ks ? '' : (d.kam !== undefined ? d.kam : S.ui.kamoku || '') };
+  const label = f.tg ? `単元${f.tg} ${TANGEN[f.tg][2]}` : f.ks ? 'Kosakata Soal · ' + f.ks : f.pen ? '★ Kata prioritas' + (f.kam ? ' · ' + f.kam : '') : (f.kam || 'Semua 科目');
   B.kosakata.filter(cocokKosa(f)).forEach(k => { const s = stt[k.id]; const n = s === 'belum' ? 3 : s === 'hafal' ? 1 : 2; for (let i = 0; i < n; i++) deck.push(k.id); if (k.penting && s !== 'hafal') deck.push(k.id); });
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   const uniq = []; deck.forEach(id => { if (uniq[uniq.length - 1] !== id) uniq.push(id); });
   if (!uniq.length) return toast('Belum ada kosakata', 'warn');
-  S.kartu = { deck: uniq, i: 0, flip: false, f, label }; go('m/kartu');
+  if (B.kosa_c && uniq.some(id => !KD.w[id] && !_kosaCoba[id])) {
+    toast('Memuat kartu…', 'info');
+    try { await kosaMuat(uniq); } catch (e) { return toast((e && e.message) || 'Gagal memuat kosakata', 'err'); }
+  }
+  const siap = uniq.filter(id => !B.kosa_c || KD.w[id]);
+  if (!siap.length) return toast('Kosakata belum bisa dimuat. Coba lagi.', 'warn');
+  S.kartu = { deck: siap, i: 0, flip: false, f, label }; go('m/kartu');
 };
 R['m/kartu'] = () => {
   const B = S.boot, F = S.kartu; S.ui.title = 'Kartu Hafalan';
