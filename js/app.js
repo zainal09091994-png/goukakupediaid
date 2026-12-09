@@ -901,7 +901,7 @@ function shellMember(route, body) {
   <div class="app app-m">
   <aside class="side" aria-label="Navigasi utama"><div><div class="logo">${logoMark(46)}<div>GOUKAKU PEDIA ID<small>Teman Belajar Kamu</small></div></div>
     <nav>${nav}${appTerpasang() ? '' : `<button data-act="pasangApp">${ic('download')}<span>Pasang aplikasi di HP</span></button>`}</nav></div>
-    <div class="col gap2"><div class="ucard"><div class="row"><div class="av">${esc((nama[0] || '?').toUpperCase())}</div><div class="f1" style="min-width:0"><b class="trunc" style="display:block">${esc(nama || 'Member')}</b><small>Member${jad ? ' · Target 第' + esc(jad.ujian_ke) + '回' : ''}</small></div></div>
+    <div class="col gap2"><div class="ucard"><div class="row"><div class="av">${avIsi(fotoSaya(), nama)}</div><div class="f1" style="min-width:0"><b class="trunc" style="display:block">${esc(nama || 'Member')}</b><small>Member${jad ? ' · Target 第' + esc(jad.ujian_ke) + '回' : ''}</small></div></div>
       <div class="row-b mt2 tiny"><span>Progres Alur Belajar</span><b>${prog}%</b></div><div class="bar"><i style="width:${prog}%"></i></div></div>
     <button class="sbtn keluar" data-act="keluar">${ic('logout')}<span>Keluar</span></button></div></aside>
   <header class="topbar"><div class="topbar-in">
@@ -911,7 +911,7 @@ function shellMember(route, body) {
     <span id="syncDot" class="sync-dot" title="Tersinkron"></span>
     <button class="btn-ico" data-act="tema" aria-label="Ganti tema">${ic(document.documentElement.dataset.theme === 'dark' ? 'light_mode' : 'dark_mode')}</button>
     <button class="btn-ico" style="position:relative" data-act="bukaNotif" aria-label="Pengumuman">${ic('notifications')}${unread ? `<span class="bell-dot">${unread}</span>` : ''}</button>
-    <button class="btn-ico only-d" data-go="m/profil" aria-label="Profil"><div class="av" style="width:32px;height:32px">${esc((nama[0] || '?').toUpperCase())}</div></button>
+    <button class="btn-ico only-d" data-go="m/profil" aria-label="Profil"><div class="av" style="width:32px;height:32px">${avIsi(fotoSaya(), nama)}</div></button>
   </div></header>
   <main class="main"><div class="main-in fadein">${B ? body : skeletonMember()}</div></main>
   ${fokus ? '' : `<nav class="bnav" aria-label="Navigasi bawah">${MNAV.filter(n => n[0] !== 'm/riwayat').map(n => `<button class="${aktif === n[0] ? 'on' : ''}" data-go="${n[0]}">${ic(n[1], aktif === n[0] ? 'fill' : '')}<span>${n[2]}</span></button>`).join('')}</nav>`}
@@ -1863,11 +1863,65 @@ ACT.putarRekaman = el => {
   if (!z.ditonton) { z.ditonton = true; OB.push({ t: 'progres', tipe: 'zoom', item_id: z.id }); catatAktivitas(2); recalcLocal(); }
 };
 
+/* ---------- FOTO PROFIL ----------
+ * Foto dikecilkan di HP (persegi 256 px, WebP ±20 KB; JPEG bila WebP tidak didukung) lalu dikirim lewat rute m.foto.
+ * Server menyimpan file di Supabase Storage; data member hanya membawa alamatnya (profil.foto). */
+const fotoSaya = () => (S.boot && S.boot.profil && S.boot.profil.foto) || '';
+function avIsi(foto, nama) {
+  const h = esc((String(nama || '?').trim()[0] || '?').toUpperCase());
+  return foto ? `<span>${h}</span><img src="${esc(foto)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : h;
+}
+async function fotoKecil(file) {
+  if (!file) throw new Error('Tidak ada foto yang dipilih.');
+  if (file.type && !/^image\//.test(file.type)) throw new Error('Pilih file gambar (JPG/PNG) ya.');
+  if (file.size > 30 * 1024 * 1024) throw new Error('Foto terlalu besar (maks. 30 MB).');
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Foto tidak bisa dibaca. Coba foto lain (JPG/PNG).')); i.src = url; });
+    const w = im.naturalWidth, h = im.naturalHeight, sisi = Math.min(w, h);
+    if (!sisi) throw new Error('Foto tidak bisa dibaca.');
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); g.imageSmoothingQuality = 'high';
+    g.drawImage(im, (w - sisi) / 2, (h - sisi) / 2, sisi, sisi, 0, 0, 256, 256);
+    let d = cv.toDataURL('image/webp', 0.82);
+    if (d.indexOf('data:image/webp') !== 0) d = cv.toDataURL('image/jpeg', 0.85);
+    return d;
+  } finally { URL.revokeObjectURL(url); }
+}
+function fotoTerapkan(foto) {
+  const B = S.boot; if (!B) return;
+  B.profil.foto = foto; if (S.auth) LS.set('gp_boot_' + S.auth.email, B);
+  render(false);
+}
+let _fotoJalan = false;
+ACT.fotoPilih = () => { const i = $('#fotoIn'); if (i && !_fotoJalan) { i.value = ''; i.click(); } };
+async function fotoUnggah(file) {
+  if (_fotoJalan) return; _fotoJalan = true;
+  const B = S.boot, lama = fotoSaya(), el = $('#avProfil');
+  try {
+    const d = await fotoKecil(file);
+    if (el) { el.innerHTML = avIsi(d, B.profil.nama); el.classList.add('loading'); }
+    const r = await API.call('m.foto', { data: d });
+    fotoTerapkan(r.foto || ''); toast(r.pesan || 'Foto profil disimpan.', 'ok');
+  } catch (e) {
+    if (el) { el.innerHTML = avIsi(lama, B.profil.nama); el.classList.remove('loading'); }
+    toast((e && e.message) || 'Gagal menyimpan foto.', 'err');
+  } finally { _fotoJalan = false; }
+}
+ACT.fotoHapus = () => modal(`<p>Hapus foto profil? Lingkaran profil akan kembali menampilkan huruf awal namamu.</p><div class="row mt3" style="justify-content:flex-end;gap:8px"><button class="btn btn-ghost" data-act="closeModal">Batal</button><button class="btn btn-primary" style="background:var(--c-bad)" data-act="fotoHapusYa">Hapus</button></div>`, { title: 'Hapus foto' });
+ACT.fotoHapusYa = async el => {
+  if (_fotoJalan) return; _fotoJalan = true; if (el) { el.classList.add('loading'); el.disabled = true; }
+  try { const r = await API.call('m.foto', { hapus: 1 }); closeModal(); fotoTerapkan(''); toast(r.pesan || 'Foto profil dihapus.', 'ok'); }
+  catch (e) { toast((e && e.message) || 'Gagal menghapus foto.', 'err'); if (el) { el.classList.remove('loading'); el.disabled = false; } }
+  finally { _fotoJalan = false; }
+};
+
 /* ---------- PROFIL ---------- */
 R['m/profil'] = () => {
   const B = S.boot, p = B.profil; S.ui.title = 'Profil';
   const legal = (S.pub && S.pub.legal) || [{ id: 'syarat', judul: 'Syarat & Ketentuan' }, { id: 'privasi', judul: 'Kebijakan Privasi' }, { id: 'refund', judul: 'Kebijakan Refund' }];
-  return `<div class="grid g2" style="align-items:start"><div class="col gap3"><div class="card card-lg row gap3"><div class="av lg">${esc((p.nama || '?')[0])}</div><div class="f1"><h3>${esc(p.nama)}</h3><div class="small muted">${esc(p.email)}</div><div class="small muted">+${esc(p.no_wa || '')}</div></div></div>
+  return `<div class="grid g2" style="align-items:start"><div class="col gap3"><div class="card card-lg row gap3"><div class="av-wrap"><div class="av lg" id="avProfil">${avIsi(p.foto, p.nama)}</div>${p.pratinjau ? '' : `<button class="av-btn" data-act="fotoPilih" aria-label="Ganti foto profil">${ic('add_photo_alternate')}</button>`}</div><div class="f1" style="min-width:0"><h3>${esc(p.nama)}</h3><div class="small muted">${esc(p.email)}</div><div class="small muted">+${esc(p.no_wa || '')}</div>
+      ${p.pratinjau ? '<div class="tiny muted mt1">Foto profil tidak bisa diubah di mode pratinjau.</div>' : `<div class="row wrap mt2" style="gap:6px"><button class="btn btn-ghost btn-sm" data-act="fotoPilih">${ic('add_photo_alternate')} ${p.foto ? 'Ganti foto' : 'Pasang foto'}</button>${p.foto ? `<button class="btn btn-ghost btn-sm" style="color:var(--c-bad)" data-act="fotoHapus">${ic('delete')} Hapus</button>` : ''}</div><input id="fotoIn" type="file" accept="image/*" hidden>`}</div></div>
     <div class="card col gap2"><div class="row-b small"><span class="muted">Paket</span><b>${esc(B.paket)}</b></div><div class="row-b small"><span class="muted">Angkatan</span><b>${B.jadwal ? esc(B.jadwal.nama) : '-'}</b></div>
       <div class="row-b small"><span class="muted">Aktif sampai</span><b>${p.tgl_berakhir ? fTgl(p.tgl_berakhir) : (B.jadwal ? fTgl(B.jadwal.tanggal) : '-')}</b></div></div>
     <div class="card"><div class="row-b"><h3>Perangkat aktif</h3><span class="chip pale">maks. 2</span></div><div id="devList" class="col gap2 mt3"><div class="sk" style="height:44px"></div></div><p class="tiny muted mt2">Untuk mengganti perangkat, hubungi admin agar daftar perangkat direset.</p></div></div>
@@ -1880,6 +1934,7 @@ R['m/profil'] = () => {
       <button class="btn btn-ghost" style="justify-content:flex-start;color:var(--c-bad)" data-act="keluar">${ic('logout')} Keluar</button></div></div></div>`;
 };
 AFTER['m/profil'] = async () => {
+  const fi = $('#fotoIn'); if (fi) fi.onchange = () => { if (fi.files && fi.files[0]) fotoUnggah(fi.files[0]); };
   try { const d = await API.call('m.perangkat', {}, { silent: true }); const el = $('#devList'); if (el) el.innerHTML = d.map(x => `<div class="row" style="background:var(--c-s1);border-radius:10px;padding:10px">${ic(/Android|iPhone/.test(x.nama) ? 'smartphone' : 'computer')}<div class="f1"><b class="small">${esc(x.nama)}${x.ini ? ' <span class="chip ok">ini</span>' : ''}</b><div class="tiny muted">Aktif ${fRel(x.terakhir)}</div></div></div>`).join('') || '<span class="small muted">Mode pratinjau.</span>'; } catch (e) { }
 };
 FORM.gantiSandi = (f, d) => kunciTombol(f, async () => { try { const r = await API.call('m.sandi', d); toast(r.pesan); f.reset(); } catch (e) { toast(e.message, 'err'); } });
