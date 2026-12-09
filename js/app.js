@@ -884,6 +884,8 @@ ACT.pasangApp = async () => {
 const MNAV = [['m/beranda', 'home', 'Beranda'], ['m/belajar', 'auto_stories', 'Belajar'], ['m/soal', 'assignment', 'Bank Soal'], ['m/zoom', 'videocam', 'Zoom'], ['m/riwayat', 'analytics', 'Riwayat'], ['m/profil', 'person', 'Profil']];
 const MNAV_ROOT = { 'm/kartu': 'm/belajar', 'm/kuis': 'm/soal', 'm/hasil': 'm/soal' };
 
+/* Sudah dibuka sebagai aplikasi terpasang (PWA)? Bila ya, tombol "Pasang aplikasi" disembunyikan */
+const appTerpasang = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
 const MNAV_GRUP = [['BELAJAR', ['m/beranda', 'm/belajar', 'm/soal', 'm/zoom']], ['AKUN', ['m/riwayat', 'm/profil']]];
 const tglHariIni = () => { try { return new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Tokyo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
 function zoomSedangLive(B) { const now = Date.now(); return !!(B && B.zoom.find(z => { const t = toDate(z.mulai); return z.status !== 'selesai' && t && t.getTime() <= now && t.getTime() + num(z.durasi, 60) * 60000 > now; })); }
@@ -898,7 +900,7 @@ function shellMember(route, body) {
   return `${B && B.profil.pratinjau ? `<div class="preview-bar">Mode pratinjau admin — data tidak disimpan. <a href="javascript:void(0)" data-go="a/ringkasan" style="color:#3d2c06;text-decoration:underline">Kembali ke dashboard</a></div>` : ''}
   <div class="app app-m">
   <aside class="side" aria-label="Navigasi utama"><div><div class="logo">${logoMark(46)}<div>GOUKAKU PEDIA ID<small>Teman Belajar Kamu</small></div></div>
-    <nav>${nav}</nav></div>
+    <nav>${nav}${appTerpasang() ? '' : `<button data-act="pasangApp">${ic('download')}<span>Pasang aplikasi di HP</span></button>`}</nav></div>
     <div class="col gap2"><div class="ucard"><div class="row"><div class="av">${esc((nama[0] || '?').toUpperCase())}</div><div class="f1" style="min-width:0"><b class="trunc" style="display:block">${esc(nama || 'Member')}</b><small>Member${jad ? ' · Target 第' + esc(jad.ujian_ke) + '回' : ''}</small></div></div>
       <div class="row-b mt2 tiny"><span>Progres Alur Belajar</span><b>${prog}%</b></div><div class="bar"><i style="width:${prog}%"></i></div></div>
     <button class="sbtn keluar" data-act="keluar">${ic('logout')}<span>Keluar</span></button></div></aside>
@@ -1871,7 +1873,7 @@ R['m/profil'] = () => {
     <div class="card"><div class="row-b"><h3>Perangkat aktif</h3><span class="chip pale">maks. 2</span></div><div id="devList" class="col gap2 mt3"><div class="sk" style="height:44px"></div></div><p class="tiny muted mt2">Untuk mengganti perangkat, hubungi admin agar daftar perangkat direset.</p></div></div>
     <div class="col gap3"><div class="card"><h3>Ganti Sandi</h3><form data-form="gantiSandi" class="mt3"><div class="fld"><label for="gL">Sandi lama</label><input id="gL" class="inp" type="password" name="lama" required autocomplete="current-password"></div><div class="fld"><label for="gB">Sandi baru</label><input id="gB" class="inp" type="password" name="baru" minlength="8" required autocomplete="new-password"></div><button class="btn btn-primary" type="submit">Simpan</button></form></div>
     <div class="card col gap1"><button class="btn btn-ghost" style="justify-content:flex-start" data-act="ulangSambutan">${ic('waving_hand')} Panduan (Sambutan)</button>
-      <button class="btn btn-ghost" style="justify-content:flex-start" data-act="pasangApp">${ic('install_mobile')} Pasang aplikasi di HP</button>
+      <button class="btn btn-ghost" style="justify-content:flex-start" data-act="pasangApp">${ic('download')} Pasang aplikasi di HP</button>
       <button class="btn btn-ghost" style="justify-content:flex-start" data-act="tema">${ic('dark_mode')} Mode gelap / terang</button>
       ${legal.map(l => `<button class="btn btn-ghost" style="justify-content:flex-start" data-go="legal" data-id="${esc(l.id)}">${ic('gavel')} ${esc(l.judul)}</button>`).join('')}
       ${B.wa_admin ? `<a class="btn btn-ghost" style="justify-content:flex-start" href="${waLink(B.wa_admin, 'Halo admin, saya member ' + p.email)}" target="_blank" rel="noopener">${ic('support_agent')} Hubungi admin</a>` : ''}
