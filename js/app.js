@@ -394,6 +394,7 @@ ACT.keluar = async () => {
   const role = S.auth && S.auth.role;
   API.call('p.logout', {}, { silent: true }).catch(() => { });
   if (S.auth && S.auth.email) LS.del('gp_boot_' + S.auth.email);
+  LS.del('gp_boot_pratinjau');
   S.auth = null; S.boot = null; S.adm = null; S.ad = {}; LS.del('gp_auth');
   go(role === 'member' ? 'home' : 'admin', {}, { force: true });
 };
@@ -1035,7 +1036,7 @@ function terapkanBoot(d) {
   {
     const lama = S.boot ? JSON.stringify(S.boot) : '';
     S.boot = d; S.bootAt = Date.now(); recalcLocal();
-    if (S.auth) { S.auth.nama = d.profil.nama; LS.set('gp_auth', S.auth); if (!d.profil.pratinjau) LS.set('gp_boot_' + S.auth.email, d); }
+    if (S.auth) { S.auth.nama = d.profil.nama; LS.set('gp_auth', S.auth); if (!d.profil.pratinjau) LS.set('gp_boot_' + S.auth.email, d); else LS.set('gp_boot_pratinjau', d); }
     if (lama !== JSON.stringify(S.boot) && S.route.startsWith('m/') && S.route !== 'm/kuis') render(false);
     cekSambutan();
     idle(prefetchSoal);
@@ -2492,7 +2493,19 @@ ACT.menuAdmin = () => {
   $$('#drw nav button').forEach(b => { b.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;background:none;width:100%;text-align:left;min-height:44px;border-radius:10px;color:var(--c-muted);font-weight:600'; if (b.classList.contains('on')) { b.style.background = 'var(--c-primary)'; b.style.color = '#fff'; } });
   $$('#drw .grp').forEach(g => g.style.cssText = 'font-size:10.5px;font-weight:800;color:var(--c-outline);text-transform:uppercase;letter-spacing:.08em;margin:12px 12px 2px');
 };
-ACT.pratinjauMember = async () => { toast('Membuka area member (pratinjau)…', 'info'); S.boot = null; await muatBoot(); go('m/beranda'); };
+/* Pratinjau area member: tampil seketika dari data pratinjau terakhir di HP, lalu diperbarui di latar */
+ACT.pratinjauMember = async () => {
+  const c = LS.get('gp_boot_pratinjau'); S.boot = null;
+  if (c && c.profil) { terapkanBoot(c); go('m/beranda'); muatBoot(true); return; }
+  toast('Membuka area member (pratinjau)…', 'info'); await muatBoot(); go('m/beranda');
+};
+/* Ambil lebih dulu saat kursor/jari menyentuh tombol pratinjau */
+['pointerdown', 'mouseover'].forEach(ev => document.addEventListener(ev, e => {
+  const b = e.target && e.target.closest && e.target.closest('[data-act="pratinjauMember"]');
+  if (!b || !S.auth || S.auth.role === 'member' || ACT._pratinjauNiat) return;
+  ACT._pratinjauNiat = 1;
+  API.call('m.bootstrap', {}, { silent: true }).then(d => { if (d && d.profil && d.profil.pratinjau) LS.set('gp_boot_pratinjau', d); }).catch(() => { }).finally(() => { setTimeout(() => { ACT._pratinjauNiat = 0; }, 60000); });
+}, { passive: true }));
 ACT.segarkan = () => { const k = S.route.slice(2), m = MODS[k]; if (m) delete S.ad[m.sheet]; S.ad['__' + k] = undefined; muatAdmin(); render(false); };
 
 async function muatAdmin() {
