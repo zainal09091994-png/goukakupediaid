@@ -2057,14 +2057,24 @@ async function ambilSoal(paketId, mode, silent) {
 }
 /* Hapus sekali salinan lama yang dulu disimpan per sesi (isinya paket yang sama, memakan ruang HP) */
 idle(() => { try { Object.keys(localStorage).filter(k => /^gp_soal_.+_(latihan|ujian)_.+$/.test(k)).forEach(k => LS.del(k)); } catch (e) { /* abaikan */ } });
-/* Ambil lebih dulu: saat jari/kursor menyentuh tombol paket latihan, soal mulai diunduh sebelum diklik */
+/* Ambil lebih dulu: soal mulai diunduh sebelum tombol paket latihan diklik.
+ * Sentuh/tekan/fokus keyboard = langsung; kursor laptop = harus diam ±0,4 dtk di tombol (lewat sekilas tidak dihitung).
+ * Paling banyak 1 paket diunduh lebih dulu pada satu waktu (1 paket ±800 KB). */
 const _niatSoal = {};
-['pointerdown', 'mouseover', 'focusin'].forEach(ev => document.addEventListener(ev, e => {
-  const b = e.target && e.target.closest && e.target.closest('[data-act="mulai"][data-id]');
-  if (!b || b.dataset.mode !== 'latihan' || !S.boot || S.boot.profil.pratinjau || _niatSoal[b.dataset.id]) return;
-  _niatSoal[b.dataset.id] = 1;
-  ambilSoal(b.dataset.id, 'latihan', true).catch(() => { _niatSoal[b.dataset.id] = 0; });
-}, { passive: true }));
+let _niatJalan = false, _niatT = null;
+function niatSoal(b) {
+  const id = b && b.dataset.id;
+  if (!id || b.dataset.mode !== 'latihan' || !S.boot || S.boot.profil.pratinjau || _niatSoal[id] || _niatJalan) return;
+  if (SOAL_MEM['gp_soal_' + id + '_latihan']) return;
+  _niatSoal[id] = 1; _niatJalan = true;
+  ambilSoal(id, 'latihan', true).catch(() => { _niatSoal[id] = 0; }).finally(() => { _niatJalan = false; });
+}
+const tombolPaket = e => e.target && e.target.closest && e.target.closest('[data-act="mulai"][data-id]');
+['pointerdown', 'focusin'].forEach(ev => document.addEventListener(ev, e => niatSoal(tombolPaket(e)), { passive: true }));
+document.addEventListener('mouseover', e => {
+  const b = tombolPaket(e); clearTimeout(_niatT);
+  if (b) _niatT = setTimeout(() => niatSoal(b), 400);
+}, { passive: true });
 ACT.mulai = el => {
   const row = el.closest('.sesi-row'), inp = row && row.querySelector('input');
   let menit = 0;
