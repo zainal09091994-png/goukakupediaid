@@ -808,10 +808,15 @@ ACT.lihatSandi = el => { const i = el.parentElement.querySelector('input'); i.ty
 FORM.masuk = (f, d) => kunciTombol(f, async () => {
   if (!d.email || !d.sandi) return toast('Isi email dan sandi', 'warn');
   try {
-    const r = await API.call('p.login', { email: d.email, sandi: d.sandi, device_id: deviceId(), nama_perangkat: deviceName() });
+    const r = await API.call('p.login', { email: d.email, sandi: d.sandi, device_id: deviceId(), nama_perangkat: deviceName(), dengan_boot: 1 });
     S.auth = { token: r.token, role: 'member', email: r.member.email, nama: r.member.nama }; LS.set('gp_auth', S.auth); LS.set('gp_last_email', r.member.email);
-    S.boot = LS.get('gp_boot_' + r.member.email);
-    await muatBoot(!!S.boot);
+    if (r.boot) { S.boot = null; terapkanBoot(r.boot); }           // server baru: data Beranda ikut dalam login (1 panggilan)
+    else {
+      S.boot = LS.get('gp_boot_' + r.member.email);
+      if (S.boot) { recalcLocal(); muatBoot(true); }               // data lama di HP: tampil dulu, segarkan di latar
+      else await muatBoot(false);
+    }
+    if (!S.auth) return;
     go('m/beranda', {}, { replace: true });
   } catch (e) {
     if (e.code === 'MAKS_PERANGKAT') { const wa = S.pub && S.pub.brand.wa; modal(`<p>${esc(e.message)}</p>${wa ? `<a class="btn btn-ok btn-block mt4" target="_blank" rel="noopener" href="${waLink(wa, 'Halo admin, mohon reset perangkat akun saya: ' + d.email)}">${WA_SVG.replace('<svg', '<svg width="20" height="20"')} Hubungi Admin</a>` : ''}`, { title: 'Batas 2 perangkat' }); }
@@ -1022,14 +1027,22 @@ const skeletonMember = () => `<div class="sk" style="height:220px"></div><div cl
 /* ---------- Bootstrap: 1 panggilan = seluruh data member ---------- */
 async function muatBoot(silent = false) {
   try {
-    const d = await API.call('m.bootstrap', {}, { silent });
+    terapkanBoot(await API.call('m.bootstrap', {}, { silent }));
+  } catch (e) { bootGagal(e, silent); }
+}
+/* Pasang data member (dari m.bootstrap atau dari login 1 panggilan) */
+function terapkanBoot(d) {
+  {
     const lama = S.boot ? JSON.stringify(S.boot) : '';
     S.boot = d; S.bootAt = Date.now(); recalcLocal();
     if (S.auth) { S.auth.nama = d.profil.nama; LS.set('gp_auth', S.auth); if (!d.profil.pratinjau) LS.set('gp_boot_' + S.auth.email, d); }
     if (lama !== JSON.stringify(S.boot) && S.route.startsWith('m/') && S.route !== 'm/kuis') render(false);
     cekSambutan();
     idle(prefetchSoal);
-  } catch (e) {
+  }
+}
+function bootGagal(e, silent) {
+  {
     if (e.code === 'BERAKHIR' || e.code === 'BELUM_AKTIF') {
       const em = S.auth && S.auth.email; S.auth = null; LS.del('gp_auth'); if (em) LS.del('gp_boot_' + em);
       go('masuk', {}, { replace: true, force: true });
@@ -2026,15 +2039,31 @@ ACT.unduhMateri = async el => {
 /* ---------- Ambil soal (cache memori + localStorage untuk mode latihan) ---------- */
 const SOAL_MEM = {};
 const SOAL_V = 2; /* naikkan angka ini bila isi soal dari server berubah: cache soal lama di HP siswa diabaikan */
-async function ambilSoal(paketId, mode, silent, sesi = '') {
-  const key = 'gp_soal_' + paketId + '_' + mode + (sesi ? '_' + sesi : '');
+/* Server mengirim SELURUH paket (午前 + 午後) dalam 1 kali; disimpan 1 kali per paket lalu disaring per sesi di HP.
+ * Permintaan yang sama selagi berjalan (prefetch + klik) menumpang satu panggilan. */
+const _soalJalan = {};
+async function ambilSoal(paketId, mode, silent) {
+  const key = 'gp_soal_' + paketId + '_' + mode;
   if (SOAL_MEM[key]) return SOAL_MEM[key];
   const c = LS.get(key);
   if (c && c.v === SOAL_V && Date.now() - c.t < 6 * 3600000) { SOAL_MEM[key] = c.d; return c.d; }
-  const d = await API.call('m.soal.ambil', { paket_id: paketId, mode, sesi }, { silent });
-  SOAL_MEM[key] = d; if (mode === 'latihan') LS.set(key, { t: Date.now(), v: SOAL_V, d });
-  return d;
+  if (_soalJalan[key]) return _soalJalan[key];
+  _soalJalan[key] = API.call('m.soal.ambil', { paket_id: paketId, mode }, { silent }).then(d => {
+    SOAL_MEM[key] = d; if (mode === 'latihan') LS.set(key, { t: Date.now(), v: SOAL_V, d });
+    return d;
+  }).finally(() => { delete _soalJalan[key]; });
+  return _soalJalan[key];
 }
+/* Hapus sekali salinan lama yang dulu disimpan per sesi (isinya paket yang sama, memakan ruang HP) */
+idle(() => { try { Object.keys(localStorage).filter(k => /^gp_soal_.+_(latihan|ujian)_.+$/.test(k)).forEach(k => LS.del(k)); } catch (e) { /* abaikan */ } });
+/* Ambil lebih dulu: saat jari/kursor menyentuh tombol paket latihan, soal mulai diunduh sebelum diklik */
+const _niatSoal = {};
+['pointerdown', 'mouseover', 'focusin'].forEach(ev => document.addEventListener(ev, e => {
+  const b = e.target && e.target.closest && e.target.closest('[data-act="mulai"][data-id]');
+  if (!b || b.dataset.mode !== 'latihan' || !S.boot || S.boot.profil.pratinjau || _niatSoal[b.dataset.id]) return;
+  _niatSoal[b.dataset.id] = 1;
+  ambilSoal(b.dataset.id, 'latihan', true).catch(() => { _niatSoal[b.dataset.id] = 0; });
+}, { passive: true }));
 ACT.mulai = el => {
   const row = el.closest('.sesi-row'), inp = row && row.querySelector('input');
   let menit = 0;
@@ -2048,7 +2077,7 @@ async function mulaiPaket(id, mode, sesi = '', menit = 0) {
   if (aktif && !aktif.selesai && aktif.mode === 'ujian' && !await confirmBox(`Ada ujian lain yang belum selesai (${esc(plainJP(aktif.label))}). Tinggalkan dan mulai paket ini?`, 'Mulai baru', true)) return;
   if (mode === 'ujian' && !await confirmBox(`<b>${furi(label)}</b><br>${menit || p.durasi} menit.<br><br>Timer berjalan seperti ujian asli. Jawaban tersimpan otomatis di HP dan terkirim saat selesai / waktu habis.`, 'Mulai Ujian')) return;
   try {
-    const d = await ambilSoal(id, mode, false, sesi);
+    const d = await ambilSoal(id, mode, false);
     const soal = sesi ? d.soal.filter(q => q.sesi === sesi) : d.soal;
     if (!soal.length) return toast('Sesi ini belum berisi soal.', 'warn');
     const now = Date.now(), draft = d.draft;
