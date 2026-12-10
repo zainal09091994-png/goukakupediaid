@@ -124,9 +124,13 @@ function deviceName() {
  * ========================================================================== */
 /* Aksi baca: request kembar yang sedang berjalan menumpang satu promise (hemat eksekusi server).
  * Setiap aksi tulis menaikkan _epoch sehingga baca sesudahnya selalu mengambil data baru. */
+/* Coba ulang otomatis: permintaan yang aman diulang (baca + login) dicoba lagi bila percobaan pertama menggantung
+ * lebih dari API.T1 ms (mis. jaringan yang tersendat). Percobaan kedua biasanya lewat jalur koneksi baru. */
+const ULANG = /^(p\.(login|admin\.login)|m\.(kosa\.detail|soal\.acak))$/;
 const BACA = /^(p\.(konten|legal)|m\.(bootstrap|soal\.(ambil|ids)|hasil\.detail|perangkat)|a\.(bootstrap|list|stats|member\.(list|detail)|bayar\.list|crm\.(kontak|detail|hariini|segmen\.hitung)|setting\.get|log))$/;
 const _inflight = {}; let _epoch = 0;
 const API = {
+  T1: 20000,
   call(action, payload = {}, opt = {}) {
     if (!BACA.test(action) || opt.fresh) { _epoch++; return API._call(action, payload, opt); }
     const k = _epoch + '|' + action + '|' + ((S.auth && S.auth.token) || '') + '|' + JSON.stringify(payload);
@@ -142,9 +146,10 @@ const API = {
     if (!opt.silent) loading(true);
     try {
       let res;
+      const ulang = !opt.timeout && (BACA.test(action) || ULANG.test(action));
       for (let i = 0; i < 2; i++) {
-        try { res = await API._fetch(req, opt.timeout || 45000); break; }
-        catch (e) { if (i === 1 || e.name === 'AbortError' || !navigator.onLine) throw e; await sleep(700); }
+        try { res = await API._fetch(req, i === 0 && ulang ? API.T1 : (opt.timeout || 45000)); break; }
+        catch (e) { if (i === 1 || !navigator.onLine || (e.name === 'AbortError' && !ulang)) throw e; await sleep(e.name === 'AbortError' ? 0 : 700); }
       }
       if (!res || typeof res !== 'object') throw new Error('Respons server tidak valid.');
       if (!res.ok) {
