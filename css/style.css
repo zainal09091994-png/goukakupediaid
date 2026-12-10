@@ -447,6 +447,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
 .tk-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
 .tk-chip{color:#fff;font-weight:800;font-size:12px;padding:3px 10px;letter-spacing:.03em}
 .tk-k{background:#0B2A7A}.tk-r{background:#1E5BD8}.tk-j{background:#2F7FE0}.tk-a{background:#D62828}
+.tk-t{background:#0E7490}.tko{background:#fff;border:1px solid #BFD3F2;border-radius:10px;padding:8px 12px;margin-top:8px}.tko.on{border:2px solid #16A34A;background:#F0FDF4}.tko-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}.tko-h b{font-size:15px;color:#0A1F5C}.tko-star{color:#16A34A;font-weight:800;font-size:16px}.tko-neg{margin-left:auto;font-size:12px;color:#475569;font-family:var(--f-jp)}.tko-k{font-size:14px;font-weight:700;color:#1A3FA0;line-height:2;margin-top:2px}.tko-i{font-size:13px;line-height:1.55;color:#333}.tko-g{font-size:12.5px;line-height:1.7;color:#475569;margin-top:4px}
 .tk-sub{color:#1A3FA0;font-size:14px;font-weight:700}
 .tk-jp{font-size:15px;line-height:1.75;color:#1A3FA0;font-weight:600}
 .tk-id{font-size:13px;line-height:1.6;color:#4A4A4A;margin-top:4px}
