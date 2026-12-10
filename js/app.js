@@ -223,6 +223,21 @@ const S = {
   route: '', params: {}, hist: [], pub: LS.get('gp_pub'), auth: LS.get('gp_auth'), boot: null, bootAt: 0,
   adm: null, ad: {}, quiz: null, hasil: null, ui: {}, read: LS.get('gp_read', {}), act: LS.get('gp_act', {})
 };
+/* Keluar otomatis Admin: 3 jam tanpa aktivitas (klik, ketik, sentuh, gulir) di semua tab.
+ * Server juga menolak sesi admin yang menganggur 3 jam dan sesi member yang tidak dipakai 30 hari (BatasSesi.gs). */
+const ADMIN_IDLE = 3 * 3600e3, PESAN_IDLE = 'Anda keluar otomatis setelah 3 jam tanpa aktivitas. Silakan masuk kembali.';
+const adminAktif = () => S.auth && S.auth.role && S.auth.role !== 'member';
+if (adminAktif() && Date.now() - num(LS.get('gp_akt'), Date.now()) > ADMIN_IDLE) { S.auth = null; LS.del('gp_auth'); setTimeout(() => toast(PESAN_IDLE, 'warn', 6000), 900); }
+else if (adminAktif() && !LS.get('gp_akt')) LS.set('gp_akt', Date.now());
+let _aktT = 0;
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, () => { const n = Date.now(); if (adminAktif() && n - _aktT > 30000) { _aktT = n; LS.set('gp_akt', n); } }, { passive: true, capture: true }));
+function cekIdleAdmin() {
+  if (!adminAktif() || Date.now() - num(LS.get('gp_akt'), Date.now()) <= ADMIN_IDLE) return;
+  API.call('p.logout', {}, { silent: true }).catch(() => { });
+  S.adm = null; S.ad = {}; LS.del('gp_boot_pratinjau'); sesiHabis(PESAN_IDLE);
+}
+setInterval(cekIdleAdmin, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cekIdleAdmin(); });
 const R = {};      // route → fungsi render (mengembalikan HTML konten)
 const AFTER = {};  // route → fungsi setelah render (pasang chart, observer, dll.)
 const ACT = {};    // data-act → handler
@@ -390,7 +405,7 @@ function waLink(no, teks = '') { const n = String(no || '').replace(/\D/g, '').r
 function sesiHabis(msg) {
   const role = S.auth && S.auth.role;
   S.auth = null; S.boot = null; LS.del('gp_auth');
-  toast(msg || 'Sesi berakhir. Silakan masuk kembali.', 'warn');
+  toast(msg || 'Sesi berakhir. Silakan masuk kembali.', 'warn', msg && msg.length > 40 ? 6000 : 3200);
   go(role === 'member' ? 'masuk' : 'admin', {}, { replace: true, force: true });
 }
 ACT.keluar = async () => {
@@ -868,7 +883,7 @@ R.admin = () => {
 FORM.adminLogin = (f, d) => kunciTombol(f, async () => {
   try {
     const r = await API.call('p.admin.login', Object.assign(d, { device_id: deviceId() }));
-    S.auth = { token: r.token, role: r.role, email: r.email, nama: r.nama }; LS.set('gp_auth', S.auth);
+    S.auth = { token: r.token, role: r.role, email: r.email, nama: r.nama }; LS.set('gp_auth', S.auth); LS.set('gp_akt', Date.now());
     await muatAdmin(); go('a/ringkasan', {}, { replace: true });
   } catch (e) { toast(e.message, 'err'); }
 });
@@ -1055,7 +1070,7 @@ function bootGagal(e, silent) {
       const em = S.auth && S.auth.email; S.auth = null; LS.del('gp_auth'); if (em) LS.del('gp_boot_' + em);
       go('masuk', {}, { replace: true, force: true });
       modal(`<p>${esc(e.message)}</p><button class="btn btn-primary btn-block mt4" data-go="home" onclick="closeModal()">Lihat Paket</button>`, { title: 'Akses belum tersedia' });
-    } else if (!silent || !S.boot) toast(e.message, 'err');
+    } else if (e.code !== 'AUTH' && (!silent || !S.boot)) toast(e.message, 'err');
   }
 }
 /* Hitung ulang status alur & target di HP (instan, tanpa menunggu server) */
