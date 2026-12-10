@@ -595,7 +595,8 @@ R.home = () => {
   <section class="psec"><div class="wrapx"><div class="psec-h"><h2>Isi Kelas</h2><p>Semua yang kamu butuhkan dari hari pertama sampai hari ujian.</p></div>
     <div class="grid g3">${fitur.map(f => `<div class="card feat"><div class="ic">${ic(f[0])}</div><div><h3>${furi(f[1])}</h3><p class="small muted mt1">${furi(f[2])}</p></div></div>`).join('')}</div></div></section>
   <section class="psec" id="paket"><div class="wrapx"><div class="psec-h"><h2>Paket & Harga</h2><p>Masa aktif sampai hari ujian angkatanmu. Bayar aman lewat transfer bank, konfirmasi via WhatsApp.</p></div>
-    <div class="grid g3">${P.paket.map(p => paketCard(p)).join('')}</div></div></section>
+    <div class="pkc-grid">${P.paket.map(p => paketCard(p, P)).join('')}</div>
+    <div class="pkc-percaya"><span>${ic('payments', 'fill')} Transfer bank</span><span>${ic('chat', 'fill')} Konfirmasi lewat WhatsApp</span><span>${ic('verified', 'fill')} Akun aktif ≤ 1×24 jam</span></div></div></section>
   <section class="psec" id="lulus" style="background:var(--c-surface)"><div class="wrapx"><div class="psec-h"><h2>Bukti Lulus 合格</h2><p>Mereka sudah membuktikannya. Giliranmu berikutnya!</p></div>
     <div class="hscroll">${P.bukti.map(x => `<div class="card" style="background:var(--c-bg)">${x.foto_url ? `<img src="${esc(x.foto_url)}" alt="Bukti lulus ${esc(x.nama_member)}" loading="lazy" style="border-radius:12px;aspect-ratio:4/3;object-fit:cover;width:100%">` : `<div style="aspect-ratio:4/3;border-radius:12px;background:var(--grad-hero);display:flex;align-items:center;justify-content:center">${stamp('lg')}</div>`}
       <div class="row-b mt3"><b>${esc(x.nama_member)}</b><span class="chip red">第${esc(x.ujian_ke)}回 合格</span></div><p class="small muted mt1">${esc(x.cerita_singkat)}</p></div>`).join('')}</div>
@@ -610,16 +611,28 @@ R.home = () => {
     <div class="mt3">${hitungMundurDepan(P)}</div>
     <div class="hero-cta mt5" style="justify-content:center"><button class="btn btn-hero putih" data-act="ke" data-to="paket">Lihat Paket ${ic('arrow_forward')}</button><button class="btn btn-hero merah" data-go="coba">${ic('bolt')}<span class="dua">Tes Gratis<small>langsung lihat skormu</small></span></button></div></div></div></section>`;
 };
-function paketCard(p) {
+function paketCard(p, P) {
   const harga = p.promo ? p.promo.harga : p.harga, coret = p.promo ? p.harga : p.harga_coret;
-  const hl = /terlaris/i.test(p.label || '') || !!p.promo;
-  return `<div class="card card-lg price-card hov ${hl ? 'hl' : ''}">
-    <div class="row-b"><h3>${esc(p.nama)}</h3>${p.promo ? `<span class="chip red">PROMO</span>` : p.label ? `<span class="chip navy">${esc(p.label)}</span>` : ''}</div>
-    <p class="small muted">${esc(p.deskripsi)}</p>
-    <div><span class="price">${rp(harga)}</span>${coret && coret > harga ? `<s>${rp(coret)}</s>` : ''}</div>
-    ${p.promo ? `<div class="tiny" style="color:var(--c-red);font-weight:700">Promo berakhir ${fTgl(p.promo.berakhir)}</div>` : ''}
-    <ul class="ticks">${p.isi.map(x => `<li>${ic('check_circle', 'fill')}<span>${furi(x)}</span></li>`).join('')}</ul>
-    <button class="btn ${hl ? 'btn-primary' : 'btn-light'} btn-block mt2" data-go="daftar" data-id="${esc(p.id)}">Daftar ${esc(p.nama)}</button></div>`;
+  const hemat = coret > harga && harga > 0 ? Math.round((1 - harga / coret) * 100) : 0;
+  const lbl = String(p.label || '').trim(), feat = /terlaris|populer|rekomendasi|favorit|unggulan|best/i.test(lbl);
+  const jd = ((P && P.jadwal) || []).find(j => String(j.ujian_ke) === String(p.ujian_ke)), d = jd && toDate(jd.tanggal);
+  const target = p.ujian_ke ? `Target ujian 第${esc(p.ujian_ke)}回${d ? ' · ' + BLN[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear() : ''}` : '';
+  const isi = (p.isi || []).map(x => { const no = /^\s*(x|✕|×|-)\s+/i.test(x); return `<li class="${no ? 'no' : ''}">${ic(no ? 'close' : 'check', 'fill')}<span>${furi(no ? x.replace(/^\s*(x|✕|×|-)\s+/i, '') : x)}</span></li>`; }).join('');
+  return `<article class="pkc ${feat ? 'pkc-feat' : ''}">
+    ${feat ? `<div class="pkc-pita">${ic('workspace_premium', 'fill')} ${esc(lbl)}</div>` : ''}
+    <div class="pkc-isi">
+      <div class="pkc-tags">${target ? `<span class="pkc-tag">${ic('event', 'fill')} ${target}</span>` : ''}${lbl && !feat ? `<span class="pkc-tag lain">${furi(lbl)}</span>` : ''}${p.promo ? `<span class="pkc-tag promo">${ic('local_fire_department', 'fill')} PROMO</span>` : ''}</div>
+      <h3 class="pkc-nama">${furi(p.nama)}</h3>
+      ${p.deskripsi ? `<p class="pkc-desk">${furi(p.deskripsi)}</p>` : ''}
+      <div class="pkc-harga">
+        ${hemat ? `<div class="pkc-coret"><s>${rp(coret)}</s><span class="pkc-hemat">Hemat ${hemat}%</span></div>` : ''}
+        <div class="pkc-price">${rp(harga)}</div>
+        <div class="pkc-sub">Sekali bayar · akses sampai hari ujian</div>
+        ${p.promo && p.promo.berakhir ? `<div class="pkc-akhir">${ic('timer', 'fill')} Promo berakhir ${fTgl(p.promo.berakhir)}</div>` : ''}
+      </div>
+      <button class="btn ${feat ? 'btn-primary' : 'pkc-btn'} btn-block" data-go="daftar" data-id="${esc(p.id)}">Pilih paket ini ${ic('arrow_forward')}</button>
+      ${isi ? `<div class="pkc-garis">Yang kamu dapat</div><ul class="pkc-list">${isi}</ul>` : ''}
+    </div></article>`;
 }
 ACT.cta = el => { const l = el.dataset.link || ''; if (l === '#coba') go('coba'); else if (l.charAt(0) === '#') ACT.ke({ dataset: { to: l.slice(1) } }); else if (/^https?:/.test(l)) { const a = document.createElement('a'); a.href = l; a.target = '_blank'; a.rel = 'noopener'; a.click(); } };
 /* Slideshow hero: auto 5 detik + geser jari */
