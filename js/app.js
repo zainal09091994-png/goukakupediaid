@@ -1251,6 +1251,11 @@ const KELOMPOK_MATERI = { terjemahan: 'MATERI TERJEMAHAN DENGAN BAHASA BAYI', il
 /* 単元 buku (1–63): [領域, 節, nama 単元, arti Indonesia, nomor 科目 terkait (urutan KAMOKU_RESMI)] — dari 科目別の単元対応表 */
 const KAMOKU_RESMI = ['人間の尊厳と自立', '介護の基本', '社会の理解', '人間関係とコミュニケーション', 'コミュニケーション技術', '生活支援技術', 'こころとからだのしくみ', '発達と老化の理解', '認知症の理解', '障害の理解', '医療的ケア', '介護過程'];
 const PART_KAMOKU = { A: KAMOKU_RESMI.slice(0, 6), B: KAMOKU_RESMI.slice(6, 11), C: ['介護過程', '総合問題'] };
+/* Tampilan dek flash card (Des 2026): gambar emoji per dek, warna per 領域, judul berfurigana. Tanpa unduhan gambar. */
+const TANGEN_KANA = [null, "｜個人《こじん》・｜家族《かぞく》", "｜地域社会《ちいきしゃかい》・｜行政組織《ぎょうせいそしき》", "｜人間《にんげん》の｜尊厳《そんげん》と｜人権《じんけん》", "｜権利擁護《けんりようご》", "｜虐待《ぎゃくたい》", "｜社会保障制度《しゃかいほしょうせいど》の｜概要《がいよう》", "｜医療保険《いりょうほけん》", "｜年金保険《ねんきんほけん》", "｜労働関連《ろうどうかんれん》", "｜介護保険《かいごほけん》", "｜社会福祉法関連《しゃかいふくしほうかんれん》", "｜生活保護《せいかつほご》・｜社会手当《しゃかいてあて》", "｜高齢者福祉《こうれいしゃふくし》", "｜障害者福祉《しょうがいしゃふくし》", "｜障害者総合支援法《しょうがいしゃそうごうしえんほう》", "こころの｜発達《はったつ》・｜人格《じんかく》", "｜記憶《きおく》・｜知能《ちのう》・｜学習《がくしゅう》", "｜障害受容《しょうがいじゅよう》・｜適応機制《てきおうきせい》", "｜欲求《よっきゅう》・｜動機《どうき》", "｜人体《じんたい》の｜構造《こうぞう》と｜機能《きのう》", "｜身体《しんたい》の｜成長《せいちょう》と｜発達《はったつ》", "｜加齢《かれい》による｜身体機能《しんたいきのう》の｜変化《へんか》", "｜脳血管疾患《のうけっかんしっかん》", "｜認知症《にんちしょう》", "｜神経疾患《しんけいしっかん》", "｜運動器疾患《うんどうきしっかん》", "｜循環器疾患《じゅんかんきしっかん》", "｜呼吸器疾患《こきゅうきしっかん》", "｜消化器疾患《しょうかきしっかん》", "｜腎《じん》・｜泌尿器疾患《ひにょうきしっかん》", "｜内分泌《ないぶんぴつ》・｜代謝疾患《たいしゃしっかん》", "｜感覚器疾患《かんかくきしっかん》", "｜先天性疾患《せんてんせいしっかん》", "｜感染症《かんせんしょう》", "｜精神疾患《せいしんしっかん》", "｜発達障害《はったつしょうがい》", "リハビリテーション", "｜廃用症候群《はいようしょうこうぐん》・｜褥瘡《じょくそう》", "｜喀痰吸引《かくたんきゅういん》", "｜経管栄養《けいかんえいよう》", "｜在宅医療《ざいたくいりょう》・｜緊急時《きんきゅうじ》の｜対応《たいおう》", "｜社会福祉士及《しゃかいふくししおよ》び｜介護福祉士法《かいごふくししほう》", "｜介護《かいご》の｜基本的視点《きほんてきしてん》", "｜国際生活機能分類《こくさいせいかつきのうぶんるい》（ICF）", "｜食事《しょくじ》の｜介護《かいご》", "｜口腔《こうくう》ケア", "｜入浴《にゅうよく》・｜清潔保持《せいけつほじ》の｜介護《かいご》", "｜排泄《はいせつ》の｜介護《かいご》", "｜着脱《ちゃくだつ》の｜介護《かいご》", "｜移動《いどう》の｜介護《かいご》", "｜福祉用具《ふくしようぐ》", "｜睡眠《すいみん》の｜介護《かいご》", "｜視覚《しかく》・｜聴覚障害者《ちょうかくしょうがいしゃ》の｜介護《かいご》", "｜終末期《しゅうまつき》の｜介護《かいご》", "｜家庭生活《かていせいかつ》の｜経営《けいえい》", "｜食生活《しょくせいかつ》", "｜被服《ひふく》・｜洗濯《せんたく》", "｜住生活《じゅうせいかつ》", "コミュニケーション", "チームマネジメント", "ケアマネジメントと｜介護過程《かいごかてい》", "チームアプローチと｜専門職《せんもんしょく》", "｜記録《きろく》"];
+const DEK_EMOJI = [null, "👨‍👩‍👧", "🏘️", "🕊️", "🛡️", "🚫", "🏛️", "🏥", "💴", "💼", "🧓", "⚖️", "🤲", "👵", "♿", "📜", "🌱", "📖", "💭", "🔺", "🔬", "📏", "⏳", "🧠", "🧩", "⚡", "🦴", "❤️", "🌬️", "🥣", "💧", "🍬", "👂", "🧬", "🦠", "🌧️", "🧒", "🏃", "🛏️", "💨", "🍼", "🚑", "🎓", "👐", "🔗", "🍚", "🦷", "🛁", "🚻", "👕", "🚶", "🛠️", "😴", "👓", "🕯️", "🏠", "🥗", "🧺", "🏡", "💬", "👥", "🗺️", "🤝", "📝"];
+const DEK_KAMOKU = {"人間の尊厳と自立": ["🕊️", "Martabat manusia dan kemandirian", "b"], "人間関係とコミュニケーション": ["💬", "Hubungan antarmanusia dan komunikasi", "b"], "社会の理解": ["🏛️", "Memahami masyarakat", "b"], "こころとからだのしくみ": ["🧠", "Mekanisme jiwa dan tubuh", "g"], "発達と老化の理解": ["🌱", "Perkembangan dan penuaan", "g"], "認知症の理解": ["🧩", "Memahami demensia", "g"], "障害の理解": ["♿", "Memahami disabilitas", "g"], "医療的ケア": ["💉", "Perawatan medis", "r"], "介護の基本": ["👐", "Dasar-dasar perawatan", "o"], "コミュニケーション技術": ["🗣️", "Teknik komunikasi", "o"], "生活支援技術": ["🛁", "Teknik bantuan kehidupan sehari-hari", "o"], "介護過程": ["🔄", "Proses perawatan", "o"], "総合問題": ["📚", "Soal gabungan (kasus)", "n"], "人物": ["👤", "Tokoh yang sering keluar di ujian", "p"]};
+const DEK_WARNA = { '人間と社会': 'b', 'こころとからだのしくみ': 'g', '医療的ケア': 'r', '介護': 'o' };
 const RYOIKI_ID = { '人間と社会': 'Manusia dan masyarakat', 'こころとからだのしくみ': 'Mekanisme jiwa dan tubuh', '医療的ケア': 'Perawatan medis', '介護': 'Perawatan' };
 const TANGEN = [null,
   ['人間と社会', '社会のしくみ', '個人・家族', 'Individu dan keluarga', [3,4,8]],
@@ -1321,6 +1326,7 @@ const noTangen = m => { const x = String((m && m.judul) || '').replace(/《[^》
 function kamokuMateri(m) { const a = String(m.kamoku || '').split(/[,、，]/).map(s => s.trim()).filter(Boolean), n = noTangen(m); if (n) TANGEN[n][4].forEach(i => a.push(KAMOKU_RESMI[i - 1])); return a.filter((k, i) => a.indexOf(k) === i).sort((x, y) => (KAMOKU_RESMI.indexOf(x) + 99) % 99 - (KAMOKU_RESMI.indexOf(y) + 99) % 99); }
 function urutKamoku(data) { const ex = [...new Set(data.map(x => x.kamoku))].filter(k => k && MAT_KAMOKU.indexOf(k) < 0); return MAT_KAMOKU.concat(ex); }
 const kanaHead = k => furi(KANA[k] ? '｜' + k + '《' + KANA[k] + '》' : k);
+const kanaHeadRaw = k => KANA[k] ? '｜' + k + '《' + KANA[k] + '》' : k;
 /* Pengaturan tampilan per layar: terjemahan & furigana (tersimpan di perangkat) */
 function tgGet(k) { const d = k === 'soal' ? { terj: false, furi: true } : { terj: true, furi: true }; return Object.assign(d, LS.get('gp_tg_' + k) || {}); }
 function tgCls(k) { const t = tgGet(k); return (t.furi ? '' : 'nofuri ') + (t.terj ? '' : 'noterj'); }
@@ -1591,18 +1597,23 @@ const tgKosa = k => { const n = num(k.tangen); return TANGEN[n] ? n : 0; };
 const cocokKosa = f => k => (!f.ks || (!tgKosa(k) && k.kamoku === f.ks)) && (!f.tg || tgKosa(k) === +f.tg) && (!f.pen || k.penting) && (!f.kam || k.kamoku === f.kam || (tgKosa(k) && TANGEN[tgKosa(k)][4].some(i => KAMOKU_RESMI[i - 1] === f.kam)));
 function dekKosaHTML(kam) {
   const B = S.boot, stt = B.kosakata_status, kartu = [];
-  const dek = (judul, sub, list, data) => { const h = list.filter(k => stt[k.id] === 'hafal').length, b = list.filter(k => stt[k.id] === 'belum').length, p = pct(h, list.length);
-    return `<div class="card hov tap col gap1" data-act="modeHafalan" ${data} role="button" tabindex="0"><b class="jp" style="line-height:1.9">${judul}</b><span class="tiny muted">${esc(sub)} · ${list.length} kata</span>
-      <span class="tiny" style="font-weight:700;color:${h ? '#15803D' : 'var(--c-muted)'}">${h || b ? `${h} hafal · ${b} belum` : 'Belum dimulai'}</span><div class="bar"><i style="width:${p}%"></i></div></div>`; };
+  const dek = (o, list, data) => { const h = list.filter(k => stt[k.id] === 'hafal').length, b = list.filter(k => stt[k.id] === 'belum').length, p = pct(h, list.length);
+    const st = p >= 100 ? '<span class="dek-st ok">✓ Selesai</span>' : h || b ? `<span class="dek-st">${h} hafal · ${b} belum</span>` : '<span class="dek-st">Belum dimulai</span>';
+    return `<div class="card dek dek-${o.w} hov tap" data-act="modeHafalan" ${data} role="button" tabindex="0" aria-label="${esc(plainJP(o.jdl))} · ${list.length} kata">
+      <div class="dek-ic" aria-hidden="true"><span>${o.ic}</span></div>
+      <div class="dek-isi"><span class="dek-lbl">${o.lbl}</span><b class="dek-jdl jp">${furi(o.jdl)}</b><span class="dek-sub">${esc(o.sub)}</span>
+        <div class="dek-meta"><span class="dek-jml">${list.length} kata</span>${st}</div></div>
+      <div class="dek-ring" style="--p:${p}"><b>${p}%</b></div></div>`; };
   const pen = B.kosakata.filter(k => k.penting && (!kam || cocokKosa({ kam })(k)));
-  if (pen.length) kartu.push(dek(`<span style="color:var(--c-red)">★ Kata prioritas</span>`, kam || 'Semua 単元', pen, `data-pen="1" data-kam="${esc(kam)}"`));
+  if (pen.length) kartu.push(dek({ ic: '⭐', w: 'y', lbl: '★ Kata prioritas', jdl: kam ? kanaHeadRaw(kam) : '｜大事《だいじ》な｜言葉《ことば》', sub: kam ? 'Kata paling penting di 科目 ini' : 'Kata paling penting dari semua 単元' }, pen, `data-pen="1" data-kam="${esc(kam)}"`));
   const per = {}; B.kosakata.forEach(k => { const n = tgKosa(k); if (n && (!kam || cocokKosa({ kam })(k))) (per[n] = per[n] || []).push(k); });
-  Object.keys(per).sort((a, b) => a - b).forEach(n => kartu.push(dek(`単元${n} ${esc(TANGEN[n][2])}`, TANGEN[n][3], per[n], `data-tg="${n}"`)));
+  Object.keys(per).sort((a, b) => a - b).forEach(n => kartu.push(dek({ ic: DEK_EMOJI[n] || '📘', w: DEK_WARNA[TANGEN[n][0]] || 'b', lbl: '単元' + n, jdl: TANGEN_KANA[n] || TANGEN[n][2], sub: TANGEN[n][3] }, per[n], `data-tg="${n}"`)));
   const perK = {}; B.kosakata.forEach(k => { if (!tgKosa(k) && k.kamoku && (!kam || k.kamoku === kam)) (perK[k.kamoku] = perK[k.kamoku] || []).push(k); });
-  const soal = urutKamoku(Object.keys(perK).map(x => ({ kamoku: x }))).filter(x => perK[x]).map(x => dek(x === '人物' ? '👤 Tokoh Penting · 人物' : `Kosakata Soal · ${esc(x)}`, x === '人物' ? 'Tokoh yang sering keluar di ujian' : 'Dari soal ujian', perK[x], `data-ks="${esc(x)}"`));
+  const soal = urutKamoku(Object.keys(perK).map(x => ({ kamoku: x }))).filter(x => perK[x]).map(x => { const d = DEK_KAMOKU[x] || ['📘', 'Dari soal ujian', 'n'];
+    return dek({ ic: d[0], w: d[2], lbl: x === '人物' ? '👤 Tokoh penting' : 'Kosakata soal', jdl: x === '人物' ? '｜人物《じんぶつ》' : kanaHeadRaw(x), sub: d[1] }, perK[x], `data-ks="${esc(x)}"`); });
   if (!kartu.length && !soal.length) return '';
-  return (kartu.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Pilih dek flash card</h3><span class="tiny muted">Per 単元 buku</span></div><div class="grid g3">${kartu.join('')}</div>` : '')
-    + (soal.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Kosakata dari soal ujian</h3><span class="tiny muted">Per 科目</span></div><div class="grid g3">${soal.join('')}</div>` : '');
+  return (kartu.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Pilih dek flash card</h3><span class="tiny muted">Per 単元 buku</span></div><div class="grid g3 dek-grid">${kartu.join('')}</div>` : '')
+    + (soal.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Kosakata dari soal ujian</h3><span class="tiny muted">Per 科目</span></div><div class="grid g3 dek-grid">${soal.join('')}</div>` : '');
 }
 function kosaList(daftar) {
   const stt = S.boot.kosakata_status;
