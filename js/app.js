@@ -1599,7 +1599,7 @@ function dekKosaHTML(kam) {
   const per = {}; B.kosakata.forEach(k => { const n = tgKosa(k); if (n && (!kam || cocokKosa({ kam })(k))) (per[n] = per[n] || []).push(k); });
   Object.keys(per).sort((a, b) => a - b).forEach(n => kartu.push(dek(`単元${n} ${esc(TANGEN[n][2])}`, TANGEN[n][3], per[n], `data-tg="${n}"`)));
   const perK = {}; B.kosakata.forEach(k => { if (!tgKosa(k) && k.kamoku && (!kam || k.kamoku === kam)) (perK[k.kamoku] = perK[k.kamoku] || []).push(k); });
-  const soal = urutKamoku(Object.keys(perK).map(x => ({ kamoku: x }))).filter(x => perK[x]).map(x => dek(`Kosakata Soal · ${esc(x)}`, 'Dari soal ujian', perK[x], `data-ks="${esc(x)}"`));
+  const soal = urutKamoku(Object.keys(perK).map(x => ({ kamoku: x }))).filter(x => perK[x]).map(x => dek(x === '人物' ? '👤 Tokoh Penting · 人物' : `Kosakata Soal · ${esc(x)}`, x === '人物' ? 'Tokoh yang sering keluar di ujian' : 'Dari soal ujian', perK[x], `data-ks="${esc(x)}"`));
   if (!kartu.length && !soal.length) return '';
   return (kartu.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Pilih dek flash card</h3><span class="tiny muted">Per 単元 buku</span></div><div class="grid g3">${kartu.join('')}</div>` : '')
     + (soal.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Kosakata dari soal ujian</h3><span class="tiny muted">Per 科目</span></div><div class="grid g3">${soal.join('')}</div>` : '');
@@ -1643,7 +1643,7 @@ AFTER['m/belajar'] = () => {
 ACT.modeHafalan = async el => {
   const d = (el && el.dataset) || {}, B = S.boot, stt = B.kosakata_status, deck = [];
   const f = { tg: d.tg || '', pen: d.pen || '', ks: d.ks || '', kam: d.tg || d.ks ? '' : (d.kam !== undefined ? d.kam : S.ui.kamoku || '') };
-  const label = f.tg ? `単元${f.tg} ${TANGEN[f.tg][2]}` : f.ks ? 'Kosakata Soal · ' + f.ks : f.pen ? '★ Kata prioritas' + (f.kam ? ' · ' + f.kam : '') : (f.kam || 'Semua 科目');
+  const label = f.tg ? `単元${f.tg} ${TANGEN[f.tg][2]}` : f.ks ? (f.ks === '人物' ? '👤 Tokoh Penting · 人物' : 'Kosakata Soal · ' + f.ks) : f.pen ? '★ Kata prioritas' + (f.kam ? ' · ' + f.kam : '') : (f.kam || 'Semua 科目');
   B.kosakata.filter(cocokKosa(f)).forEach(k => { const s = stt[k.id]; const n = s === 'belum' ? 3 : s === 'hafal' ? 1 : 2; for (let i = 0; i < n; i++) deck.push(k.id); if (k.penting && s !== 'hafal') deck.push(k.id); });
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   const uniq = []; deck.forEach(id => { if (uniq[uniq.length - 1] !== id) uniq.push(id); });
@@ -2042,15 +2042,21 @@ ACT.lihatBagian = el => { const t = document.querySelector(el.dataset.t); if (t)
 ACT.lipatBagian = el => { S.ui.lipat = S.ui.lipat || {}; const b = el.dataset.b; S.ui.lipat[b] = !S.ui.lipat[b]; render(false); };
 function trikHTML(q) {
   const t = q.trik || {}, ks = parseKosa(q.kosakata);
-  if (!t.kata_kunci && !t.rumus_cepat && !t.jembatan && !t.jebakan) return '';
+  const tko = Array.isArray(t.tokoh) ? t.tokoh : [];
+  if (!t.kata_kunci && !t.rumus_cepat && !t.jembatan && !t.jebakan && !tko.length) return '';
   const part = (cls, chip, sub, txt, id) => txt ? `<div class="tk-part">
       <div class="tk-row"><span class="tk-chip tk-${cls}">${chip}</span><span class="tk-sub">${furi(sub)}</span></div>
       <div class="tk-jp">${md(txt)}</div>${id ? `<div class="tk-id trik-id terj">${md(id)}</div>` : ''}</div>` : '';
+  /* Bagian ke-5: TOKOH KUNCI (hanya di soal yang menyebut tokoh). ★ = tokoh jawaban benar */
+  const tokoh = tko.length ? `<div class="tk-part"><div class="tk-row"><span class="tk-chip tk-t">👤 TOKOH KUNCI</span><span class="tk-sub">${furi('｜人物《じんぶつ》をおさえる')}</span></div>
+    ${tko.map(x => `<div class="tko${x.b ? ' on' : ''}"><div class="tko-h">${x.b ? '<span class="tko-star" title="Jawaban benar">★</span>' : ''}<b class="jp">${furi(x.n)}</b>${x.a ? `<span class="tiny muted">${esc(x.a)}</span>` : ''}<span class="tko-neg">${esc(x.nj)}<span class="terj"> · ${esc(x.ni)}</span></span></div>
+      <div class="tko-k jp">${furi(x.kj)}</div>${x.ki ? `<div class="tko-i terj">${esc(x.ki)}</div>` : ''}${x.g ? `<div class="tko-g terj">💡 ${furi(x.g)}</div>` : ''}</div>`).join('')}
+    ${tko.some(x => x.b) ? '<div class="tiny mt1" style="color:#15803D;font-weight:700">★ = tokoh yang menjadi jawaban benar</div>' : ''}</div>` : '';
   const kosa = ks.length ? `<div class="tk-kosa mt3"><div class="tiny bold" style="letter-spacing:.06em">KOSAKATA PENTING</div>${ks.map(k => `<span class="vchip"><b>${furi(k.jp)}</b>${k.arti ? ' <span class="terj">' + esc(k.arti) + '</span>' : ''}</span>`).join('')}</div>` : '';
   const tutup = !!(S.ui.lipat && S.ui.lipat.trik);
   return `<section class="trik tk-box ${tgCls('soal')}" id="bagian-trik" aria-label="TRIK JITU">
     <div class="tk-head"><span class="tk-bolt">⚡</span><b>TRIK JITU</b><span class="tk-brand">GOUKAKU PEDIA ID</span><span class="tk-bar">｜</span><span class="tk-jphead">${furi('｜合格《ごうかく》への｜近道《ちかみち》')}</span><button class="btn-ico sm tk-lipat" data-act="lipatBagian" data-b="trik" aria-label="Lipat atau buka TRIK JITU" style="margin-left:auto;color:#fff">${ic(tutup ? 'expand_more' : 'expand_less')}</button></div>
-    <div class="tk-body" ${tutup ? 'hidden' : ''}>${part('k', '★ KATA KUNCI', '｜キーワード', t.kata_kunci, t.kata_kunci_id)}${part('r', '❶ RUMUS CEPAT', '｜答《こた》えを｜出《だ》す｜近道《ちかみち》', t.rumus_cepat, t.rumus_cepat_id)}${part('j', '◆ JEMBATAN INGATAN', '｜覚《おぼ》え｜方《かた》', t.jembatan, t.jembatan_id)}${part('a', '! AWAS JEBAKAN', '｜注意《ちゅうい》', t.jebakan, t.jebakan_id)}${kosa}</div>
+    <div class="tk-body" ${tutup ? 'hidden' : ''}>${part('k', '★ KATA KUNCI', '｜キーワード', t.kata_kunci, t.kata_kunci_id)}${part('r', '❶ RUMUS CEPAT', '｜答《こた》えを｜出《だ》す｜近道《ちかみち》', t.rumus_cepat, t.rumus_cepat_id)}${part('j', '◆ JEMBATAN INGATAN', '｜覚《おぼ》え｜方《かた》', t.jembatan, t.jembatan_id)}${part('a', '! AWAS JEBAKAN', '｜注意《ちゅうい》', t.jebakan, t.jebakan_id)}${tokoh}${kosa}</div>
     <div class="tk-foot" ${tutup ? 'hidden' : ''}><span>#GoukakuPediaID</span>｜Teman Belajar Kamu｜<span class="tk-red">${furi('｜合格《ごうかく》まで｜一緒《いっしょ》に！')}</span></div>
   </section>`;
 }
@@ -2116,7 +2122,7 @@ ACT.unduhMateri = async el => {
 
 /* ---------- Ambil soal (cache memori + localStorage untuk mode latihan) ---------- */
 const SOAL_MEM = {};
-const SOAL_V = 2; /* naikkan angka ini bila isi soal dari server berubah: cache soal lama di HP siswa diabaikan */
+const SOAL_V = 3; /* naikkan angka ini bila isi soal dari server berubah: cache soal lama di HP siswa diabaikan */
 /* Server mengirim SELURUH paket (午前 + 午後) dalam 1 kali; disimpan 1 kali per paket lalu disaring per sesi di HP.
  * Permintaan yang sama selagi berjalan (prefetch + klik) menumpang satu panggilan. */
 const _soalJalan = {};
@@ -2521,6 +2527,10 @@ const MODS = {
       F('isi_teks', 'Isi teks', 'textarea', { show: r => r.tipe === 'teks' }), F('paket_akses', 'Akses paket', 'akses'), F('gratis', 'Gratis (tanpa paket)', YN), F('urutan', 'Urutan', 'num'), F('status', 'Status', 'sel', { opt: STATUS })] },
   kosakata: { sheet: 'Kosakata', judul: 'Kosakata', ico: 'style', urut: true, imp: 1, filter: 'kamoku', cols: [['kata_jp', 'Kata', v => furi(v)], ['arti_id', 'Arti'], ['kamoku', '科目'], ['tangen', '単元'], ['penting', '★']],
     f: [F('kamoku', '科目', 'kamoku', { req: 1 }), F('tangen', '単元 (nomor 1–63, untuk dek flash card)', 'num'), F('kata_jp', 'Kata JP (format ｜漢字《かんじ》)', 'furi', { req: 1 }), F('arti_id', 'Arti Indonesia', 'text', { req: 1 }), F('contoh_jp', 'Contoh kalimat JP', 'furi'), F('contoh_id', 'Arti contoh'), F('gambar_url', 'Gambar (opsional)', 'img', { folder: 'publik' }), F('penting', '★ Penting', YN), F('urutan', 'Urutan', 'num'), F('status', 'Status', 'sel', { opt: STATUS })] },
+  tokoh: { sheet: 'Tokoh', judul: 'Tokoh (人物)', ico: 'person', urut: true, imp: 1, cols: [['nama_jp', 'Tokoh', v => furi(v)], ['id', 'ID (untuk Bank Soal)'], ['negara_id', 'Negara'], ['kunci_id', 'Dikenal dengan'], ['utama', '★'], ['status', 'Status']],
+    f: [F('nama_jp', 'Nama JP (｜漢字《かんじ》 bila kanji)', 'furi', { req: 1 }), F('nama_asli', 'Nama asli (huruf latin)'), F('negara_jp', 'Negara (JP)'), F('negara_id', 'Negara (ID)'),
+      F('kunci_jp', 'Dikenal dengan (JP)', 'furi', { req: 1 }), F('kunci_id', 'Dikenal dengan (ID)', 'textarea', { rows: 2 }), F('ingat_id', 'Cara ingat (ID)', 'textarea', { rows: 2 }), F('kalimat_jp', 'Kalimat contoh JP (flash card)', 'furi'), F('kalimat_id', 'Arti kalimat contoh'),
+      F('utama', '★ Tokoh utama', YN), F('urutan', 'Urutan', 'num'), F('status', 'Status', 'sel', { opt: STATUS })] },
   paketsoal: { sheet: 'PaketSoal', judul: 'Paket Soal (13)', ico: 'quiz', urut: true, cols: [['nama', 'Nama', v => furi(v)], ['jenis', 'Jenis'], ['mode', 'Mode'], ['durasi_menit', 'Menit'], ['status', 'Status']],
     f: [F('nama', 'Nama', 'furi', { req: 1 }), F('jenis', 'Jenis', 'sel', { opt: [['過去問', '過去問'], ['練習', '練習'], ['模擬試験', '模擬試験']] }), F('ujian_ke', 'Ujian ke- (過去問)', 'num'), F('deskripsi', 'Deskripsi', 'textarea'), F('jumlah_soal', 'Jumlah soal', 'num'),
       F('mode', 'Mode', 'sel', { opt: [['latihan', 'Latihan'], ['ujian_bertimer', 'Ujian bertimer']] }), F('durasi_menit', 'Durasi (menit)', 'num'), F('paket_akses', 'Akses paket', 'akses'), F('buka', 'Buka (opsional)', 'dt'), F('tutup', 'Tutup (opsional)', 'dt'),
@@ -2531,7 +2541,7 @@ const MODS = {
       ...[1, 2, 3, 4, 5].map(i => [F('pilihan_' + i, 'Pilihan ' + i + ' (JP)', 'furi', { rows: 2 }), F('pilihan_' + i + '_id', 'Pilihan ' + i + ' (ID)')]).flat(),
       F('kunci', 'Kunci jawaban', 'sel', { opt: [1, 2, 3, 4, 5].map(x => [x, x]), req: 1 }), F('analisa', 'Analisa ○× (1 baris per pilihan: no|○/×|teks JP|teks ID)', 'textarea', { rows: 6 }),
       F('trik_kata_kunci', 'TRIK 1 · KATA KUNCI (JP)', 'textarea', { rows: 2 }), F('trik_kata_kunci_id', 'TRIK 1 · KATA KUNCI (ID)', 'textarea', { rows: 2 }), F('trik_rumus_cepat', 'TRIK 2 · RUMUS CEPAT (JP)', 'textarea', { rows: 2 }), F('trik_rumus_cepat_id', 'TRIK 2 · RUMUS CEPAT (ID)', 'textarea', { rows: 2 }), F('trik_jembatan_ingatan', 'TRIK 3 · JEMBATAN INGATAN (JP)', 'textarea', { rows: 2 }), F('trik_jembatan_ingatan_id', 'TRIK 3 · JEMBATAN INGATAN (ID)', 'textarea', { rows: 2 }), F('trik_awas_jebakan', 'TRIK 4 · AWAS JEBAKAN (JP)', 'textarea', { rows: 2 }), F('trik_awas_jebakan_id', 'TRIK 4 · AWAS JEBAKAN (ID)', 'textarea', { rows: 2 }),
-      F('kosakata', 'Kosakata penting (漢字（かな）=arti; …)', 'textarea', { rows: 2 }), F('gratis', 'Soal gratis (Coba Gratis)', YN), F('status', 'Status', 'sel', { opt: STATUS })] },
+      F('tokoh', '👤 TOKOH KUNCI (id tokoh dipisah koma; * = jawaban benar, mis. nirje*,bank-mikkelsen)', 'text'), F('kosakata', 'Kosakata penting (漢字（かな）=arti; …)', 'textarea', { rows: 2 }), F('gratis', 'Soal gratis (Coba Gratis)', YN), F('status', 'Status', 'sel', { opt: STATUS })] },
   zoom: { sheet: 'KelasZoom', judul: 'Kelas Zoom', ico: 'videocam', cols: [['judul', 'Judul'], ['mulai', 'Mulai', fWaktu], ['rekaman_youtube_id', 'Rekaman', v => v ? '✓' : '–'], ['status', 'Status']],
     f: [F('judul', 'Judul', 'text', { req: 1 }), F('kamoku', '科目', 'kamoku'), F('pengajar', 'Pengajar'), F('mulai', 'Mulai', 'dt', { req: 1 }), F('durasi_menit', 'Durasi (menit)', 'num'), F('link_zoom', 'Link Zoom', 'text', { req: 1 }), F('meeting_id', 'Meeting ID'), F('passcode', 'Passcode'), F('paket_akses', 'Akses paket', 'akses'),
       F('rekaman_youtube_id', 'ID rekaman YouTube (unlisted)', 'text', { help: 'Bagian setelah watch?v=' }), F('materi_terkait_id', 'Materi terkait', 'materiSel'), F('status', 'Status', 'sel', { opt: [['akan_datang', 'Akan datang'], ['selesai', 'Selesai']] })] },
@@ -2555,7 +2565,7 @@ const ANAV = [
   ['Utama', [['ringkasan', 'dashboard', 'Ringkasan'], ['hariini', 'today', 'Hari ini', 'hari_ini']]],
   ['CRM', [['kontak', 'contacts', 'Kontak'], ['segmen', 'filter_alt', 'Segmen'], ['kampanye', 'forward_to_inbox', 'Kampanye'], ['followup', 'autorenew', 'Follow-up otomatis'], ['leads', 'person_search', 'Leads']]],
   ['Halaman Depan', [['hero', 'view_carousel', 'Hero'], ['promo', 'local_offer', 'Promo'], ['paket', 'sell', 'Paket'], ['pengajar', 'school', 'Profil Pengajar'], ['bukti', 'workspace_premium', 'Bukti Lulus'], ['testimoni', 'reviews', 'Testimoni'], ['kurikulum', 'menu_book', 'Kurikulum'], ['faq', 'help', 'FAQ']]],
-  ['Belajar', [['alur', 'route', 'Alur Belajar'], ['materi', 'picture_as_pdf', 'Materi & Gambar'], ['kosakata', 'style', 'Kosakata'], ['paketsoal', 'quiz', 'Paket Soal'], ['banksoal', 'library_books', 'Bank Soal'], ['zoom', 'videocam', 'Kelas Zoom']]],
+  ['Belajar', [['alur', 'route', 'Alur Belajar'], ['materi', 'picture_as_pdf', 'Materi & Gambar'], ['kosakata', 'style', 'Kosakata'], ['tokoh', 'person', 'Tokoh (人物)'], ['paketsoal', 'quiz', 'Paket Soal'], ['banksoal', 'library_books', 'Bank Soal'], ['zoom', 'videocam', 'Kelas Zoom']]],
   ['Operasional', [['pengumuman', 'campaign', 'Pengumuman'], ['laporan', 'flag', 'Laporan Soal', 'laporan'], ['member', 'group', 'Member'], ['pembayaran', 'payments', 'Pembayaran', 'bayar'], ['export', 'download', 'Export'], ['antrean', 'outbox', 'Antrean Notif']]],
   ['Superadmin', [['pengaturan', 'settings', 'Pengaturan'], ['legal', 'gavel', 'Halaman Legal'], ['jadwal', 'event', 'Jadwal Ujian'], ['pengguna', 'admin_panel_settings', 'Akun Admin'], ['log', 'history', 'Log Aktivitas'], ['migrasi', 'move_up', 'Migrasi Data']], 'su']
 ];
