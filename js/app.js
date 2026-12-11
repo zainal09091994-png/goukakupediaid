@@ -538,6 +538,43 @@ R.akun = p => {
   return isi.replace('<div class="auth">', `<div class="auth akun">${bar}`);
 };
 ACT.akunTab = el => { S.ui.akunTab = el.dataset.v; render(false); };
+function keunggulanHTML(P) {
+  const nSoal = num(P && P.stat && P.stat.soal), soalTxt = nSoal >= 100 ? (Math.floor(nSoal / 100) * 100).toLocaleString('id-ID') + '+' : '1.600+';
+  const poin = a => `<ul class="kg-poin">${a.map(x => `<li>${ic('check_circle', 'fill')}<span>${x}</span></li>`).join('')}</ul>`;
+  const op = [['1', '｜五感《ごかん》を｜活用《かつよう》した｜観察《かんさつ》を｜通《とお》して｜情報《じょうほう》を｜集《あつ》める。', 'Pakai semua indra (melihat, mendengar, menyentuh) supaya informasinya lengkap.', 1],
+    ['2', '｜一《ひと》つの｜場面《ばめん》に｜限定《げんてい》して｜得《え》られる｜情報《じょうほう》を｜集《あつ》める。', 'Satu situasi saja tidak cukup, karena kondisi lansia bisa berubah-ubah.', 0],
+    ['3', '｜初対面《しょたいめん》のときから｜踏《ふ》み｜込《こ》んで｜情報《じょうほう》を｜集《あつ》める。', 'Saat pertama bertemu, bangun rasa percaya dulu. Jangan langsung menanyakan hal pribadi.', 0]];
+  const demo1 = `<div class="kg-mock kg-soal" id="kgSoal">
+      <div class="kg-mbar"><span class="kg-pill">過去問 第33回 問107</span><button class="kg-tog" data-act="kgTerj">${ic('translate')} <span>Terjemahan ON</span></button></div>
+      <div class="kg-q jp">${furi('｜介護福祉職《かいごふくししょく》の｜情報収集《じょうほうしゅうしゅう》に｜関《かん》する｜次《つぎ》の｜記述《きじゅつ》のうち、｜最《もっと》も｜適切《てきせつ》なものを１つ｜選《えら》びなさい。')}</div>
+      <div class="kg-id">Mana yang paling tepat tentang cara perawat mengumpulkan informasi?</div>
+      ${op.map(o => `<div class="kg-op ${o[3] ? 'ok' : 'ng'}"><span class="kg-mk">${o[3] ? '○' : '×'}</span><div><div class="jp">${o[0]}. ${furi(o[1])}</div><div class="kg-id">${o[2]}</div></div></div>`).join('')}
+    </div>`;
+  const tk = [['key', 'KATA KUNCI', 'k', '｜残存能力《ざんぞんのうりょく》 = kemampuan yang masih dimiliki lansia.'], ['bolt', 'RUMUS CEPAT', 'r', 'Pilihan "semua dibantu" (すべて｜介助《かいじょ》する) → langsung coret.'],
+    ['psychology', 'JEMBATAN INGATAN', 'j', '"Yang masih bisa, biarkan dia lakukan sendiri."'], ['warning', 'AWAS JEBAKAN', 'a', 'Kata すべて / ｜必《かなら》ず hampir selalu SALAH.']];
+  const demo2 = `<div class="kg-mock kg-trik"><div class="kg-tkh">💡 TRIK JITU <span>${furi('｜自立支援《じりつしえん》')}</span></div>
+      ${tk.map((t, i) => `<div class="kg-tk kg-tk-${t[2]}"><div class="kg-tkt">${ic(t[0], 'fill')} ${i + 1}. ${t[1]}</div><div class="kg-tkb">${furi(t[3])}</div></div>`).join('')}</div>`;
+  const demo3 = `<div class="kg-mock kg-fc"><div class="kg-fc-top"><span class="kg-pill">${ic('style', 'fill')} 単元1 · ★ Kata prioritas</span><span class="kg-pill lembut">12 / 47</span></div>
+      <button class="kg-kartu" data-act="kgFlip" aria-label="Balik kartu"><div class="kg-kartu-in">
+        <div class="kg-sisi depan"><div class="kg-kata jp">${furi('｜残存能力《ざんぞんのうりょく》')}</div><div class="kg-ketuk">${ic('touch_app')} Ketuk untuk membalik</div></div>
+        <div class="kg-sisi belakang"><div class="kg-arti">Kemampuan yang masih dimiliki</div><div class="kg-contoh jp">${furi('｜残存能力《ざんぞんのうりょく》を｜活《い》かして｜支援《しえん》する。')}</div><div class="kg-contoh-id">Membantu dengan memanfaatkan kemampuan yang masih ada.</div></div>
+      </div></button>
+      <div class="kg-fc-btn"><span class="kg-b ng">${ic('replay')} Belum hafal</span><span class="kg-b ok">${ic('check')} Sudah hafal</span></div></div>`;
+  const rows = [
+    ['01', 'Bedah soal', 'Setiap pilihan dibedah, dengan bahasa Indonesia yang gampang dimengerti', 'Bukan cuma kunci jawaban. Kamu tahu <b>kenapa</b> jawaban itu benar dan kenapa pilihan lain salah.',
+      ['Analisa ○× untuk setiap pilihan jawaban', 'Terjemahan Indonesia sederhana, tanpa istilah sulit', 'Furigana & terjemahan bisa dinyalakan/dimatikan'], soalTxt + ' soal dibahas', demo1],
+    ['02', 'TRIK JITU', 'Trik menjawab soal: 4 bagian di setiap soal', 'Cara berpikir yang bisa dipakai lagi untuk soal yang mirip, sampai hari ujian.',
+      ['<b>Kata kunci</b>: istilah penting & artinya', '<b>Rumus cepat</b>: coret pilihan yang pasti salah', '<b>Jembatan ingatan</b>: kalimat pengingat yang mudah', '<b>Awas jebakan</b>: pola soal yang sering menipu'], '4 bagian di setiap soal', demo2],
+    ['03', 'Flash card', 'Hafal kosakata dengan flash card & contoh kalimat', 'Kosakata per 単元 dan per 科目, lengkap dengan furigana, arti, dan contoh kalimat dari soal ujian.',
+      ['Contoh kalimat + artinya di setiap kata', '★ Kata prioritas yang paling sering keluar', 'Kata yang belum hafal muncul lebih sering'], '3.000+ kosakata', demo3]];
+  return `<div class="psec-h kg-h" style="margin-top:44px"><span class="kg-eyebrow">${ic('verified', 'fill')} KEUNGGULAN GOUKAKU PEDIA ID</span><h2>Belajar sampai <span style="color:var(--c-red)">paham</span>, bukan cuma hafal</h2><p>Tiga hal yang membuat belajarmu lebih cepat dan lebih yakin di hari ujian.</p></div>
+    <div class="kg-list">${rows.map((r, i) => `<div class="kg-row ${i % 2 ? 'balik' : ''}">
+      <div class="kg-teks"><div class="kg-no"><b>${r[0]}</b><span>${r[1]}</span></div><h3>${r[2]}</h3><p>${r[3]}</p>${poin(r[4])}<span class="kg-angka">${ic('analytics', 'fill')} ${r[5]}</span></div>
+      <div class="kg-vis">${r[6]}</div></div>`).join('')}</div>
+    <div class="kg-cta"><button class="btn btn-red" data-go="coba">${ic('bolt', 'fill')} Coba langsung di Tes Gratis</button><span class="small muted">Tanpa daftar · langsung lihat skormu</span></div>`;
+}
+ACT.kgTerj = el => { const b = document.getElementById('kgSoal'); if (!b) return; const off = b.classList.toggle('kg-off'); el.querySelector('span').textContent = off ? 'Terjemahan OFF' : 'Terjemahan ON'; };
+ACT.kgFlip = el => el.classList.toggle('flip');
 R.home = () => {
   S.ui.title = '';
   const P = S.pub;
@@ -580,8 +617,7 @@ R.home = () => {
   ${promo ? `<section class="psec tight" id="promo"><div class="wrapx col gap3">${promo}</div></section>` : ''}
   <section class="psec tight"><div class="wrapx">
     ${P.stat.tampil_halaman === false ? '' : `    <div class="stat-strip"><div class="card"><b>${num(P.stat.murid).toLocaleString('id-ID')}+</b><span class="small muted">Murid</span></div><div class="card"><b>${num(P.stat.lulus).toLocaleString('id-ID')}+</b><span class="small muted">Lulus 合格</span></div><div class="card"><b>${num(P.stat.soal).toLocaleString('id-ID')}+</b><span class="small muted">Soal dibahas</span></div></div>`}
-    <div class="psec-h" style="margin-top:44px"><h2>Kenapa <span style="color:var(--c-red)">TRIK JITU</span>?</h2><p>Setiap soal dibahas dengan 4 bagian khas Goukaku Pedia ID — seperti di modul pembahasan.</p></div>
-    <div class="grid g4 trik4">${trik.map((x, i) => `<div class="card hov"><div class="row"><div class="num">${i + 1}</div>${ic(x[2])}</div><h3 class="mt3">${x[0]}</h3><p class="small muted mt1">${x[1]}</p></div>`).join('')}</div>
+    ${keunggulanHTML(P)}
   </div></section>
   ${t ? `<section class="psec"><div class="wrapx"><div class="psec-h"><h2>Kenali Pengajarmu</h2></div><div class="teacher">
       <div class="teacher-photo">${t.foto_url ? `<img src="${esc(t.foto_url)}" alt="${esc(t.nama)}" loading="lazy">` : esc(String(t.nama || 'G').split(' ').map(x => x[0]).join('').slice(0, 2))}<div style="position:absolute;right:14px;bottom:14px">${stamp()}</div></div>
