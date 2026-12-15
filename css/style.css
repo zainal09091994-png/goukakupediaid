@@ -987,3 +987,23 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
 [data-theme=dark] .kg-eyebrow,[data-theme=dark] .kg-pill,[data-theme=dark] .kg-angka{color:var(--c-sky)}
 [data-theme=dark] .kg-b.ng{background:rgba(194,9,10,.2);color:#FCA5A5}
 [data-theme=dark] .kg-b.ok{background:rgba(22,163,74,.2);color:#86EFAC}
+
+/* ===== Pilih jumlah soal & Tandai soal / kata sulit (Des 2026) ===== */
+.jml-box{display:flex;flex-direction:column;gap:6px}
+.jml-lbl{font-size:12.5px;font-weight:700;color:var(--c-muted)}
+.jml-chips{display:flex;flex-wrap:wrap;gap:6px}
+.jml-chips button{border:1px solid var(--c-line);background:var(--c-surface);color:var(--c-head);border-radius:999px;min-width:48px;min-height:40px;padding:6px 14px;font-weight:700;font-size:14px;cursor:pointer;transition:background .15s,color .15s}
+.jml-chips button:hover{background:var(--c-s2)}
+.jml-chips button.on{background:var(--c-primary);border-color:var(--c-primary);color:#fff}
+.jml-chips button:focus-visible{outline:3px solid var(--c-primary-2);outline-offset:2px}
+.jml-mulai{align-self:flex-start}
+.jml-ulang{padding-top:10px;border-top:1px dashed var(--c-line)}
+@media (max-width:640px){.jml-mulai{align-self:stretch}.jml-ulang .btn{flex:1 1 100%}}
+.btn.td-on{background:#EFE7FE;color:#6D28D9}
+.btn.td-on .ms{color:#7C3AED}
+.btn-ico.td-on{color:#7C3AED}
+.qnav button.td::before{content:'';position:absolute;top:-3px;left:-3px;width:10px;height:10px;border-radius:50%;background:#7C3AED;border:2px solid var(--c-surface)}
+.kd-btn{min-height:44px}
+.card.dek.dek-kosong{border-style:dashed;cursor:default;box-shadow:none}
+[data-theme=dark] .btn.td-on{background:rgba(124,58,237,.22);color:#D8C7FF}
+[data-theme=dark] .btn.td-on .ms,[data-theme=dark] .btn-ico.td-on{color:#C4B5FD}
