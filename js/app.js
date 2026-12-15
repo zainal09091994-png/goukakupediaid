@@ -127,7 +127,7 @@ function deviceName() {
 /* Coba ulang otomatis: permintaan yang aman diulang (baca + login) dicoba lagi bila percobaan pertama menggantung
  * lebih dari API.T1 ms (mis. jaringan yang tersendat). Percobaan kedua biasanya lewat jalur koneksi baru. */
 const ULANG = /^(p\.(login|admin\.login)|m\.(kosa\.detail|soal\.acak))$/;
-const BACA = /^(p\.(konten|legal)|m\.(bootstrap|soal\.(ambil|ids)|hasil\.detail|perangkat)|a\.(bootstrap|list|stats|member\.(list|detail)|bayar\.list|crm\.(kontak|detail|hariini|segmen\.hitung)|setting\.get|log))$/;
+const BACA = /^(p\.(konten|legal|kartu\.gratis)|m\.(bootstrap|soal\.(ambil|ids)|hasil\.detail|perangkat)|a\.(bootstrap|list|stats|member\.(list|detail)|bayar\.list|crm\.(kontak|detail|hariini|segmen\.hitung)|setting\.get|log))$/;
 const _inflight = {}; let _epoch = 0;
 const API = {
   T1: 20000,
@@ -427,6 +427,7 @@ function shellPub(route, body) {
   const nav = `<header class="pnav"><div class="pnav-in">
     <a href="javascript:void(0)" data-go="home" aria-label="Beranda">${logo()}</a>
     <nav class="pnav-menu" aria-label="Menu">
+      <a href="javascript:void(0)" data-go="kartu">Flash Card Gratis</a>
       ${S.pub && S.pub.promo && S.pub.promo.length ? '<a href="javascript:void(0)" data-act="ke" data-to="promo">PAKET PROMO</a>' : ''}
       <a href="javascript:void(0)" data-act="ke" data-to="paket">Paket</a><a href="javascript:void(0)" data-act="ke" data-to="lulus">Bukti Lulus</a>
       <a href="javascript:void(0)" data-act="ke" data-to="kurikulum">Kurikulum</a><a href="javascript:void(0)" data-act="ke" data-to="faq">FAQ</a></nav>
@@ -628,6 +629,7 @@ R.home = () => {
         <div class="row mt4 wrap"><a class="btn btn-light btn-sm" href="https://www.tiktok.com/@${esc(t.tiktok || 'goukakupedia.id')}" target="_blank" rel="noopener">TikTok @${esc(t.tiktok || 'goukakupedia.id')}</a><a class="btn btn-light btn-sm" href="https://www.instagram.com/${esc(t.instagram || 'goukakupedia.id')}" target="_blank" rel="noopener">Instagram @${esc(t.instagram || 'goukakupedia.id')}</a></div>
       </div></div></div></section>` : ''}
   <section class="psec tight"><div class="wrapx"><div class="band-coba"><div><h2>Coba simulasi ujian gratis</h2><p class="muted mt1">125 soal dalam 2 sesi bertimer (午前 105 menit, 午後 115 menit). Tanpa daftar akun, dan PDF simulasi bisa diunduh gratis.</p></div><button class="btn btn-red" data-go="coba">${ic('play_circle', 'fill')} Mulai Simulasi Gratis</button></div></div></section>
+  <section class="psec tight"><div class="wrapx"><div class="band-coba band-kartu"><div><h2>Flash card gratis</h2><p class="muted mt1">Hafalkan kata prioritas dan tokoh yang sering keluar di ujian, lengkap dengan furigana dan arti. Tanpa daftar akun, langsung mulai.</p></div><button class="btn btn-primary" data-go="kartu">${ic('style')} Buka Flash Card</button></div></div></section>
   <section class="psec"><div class="wrapx"><div class="psec-h"><h2>Isi Kelas</h2><p>Semua yang kamu butuhkan dari hari pertama sampai hari ujian.</p></div>
     <div class="grid g3">${fitur.map(f => `<div class="card feat"><div class="ic">${ic(f[0])}</div><div><h3>${furi(f[1])}</h3><p class="small muted mt1">${furi(f[2])}</p></div></div>`).join('')}</div></div></section>
   <section class="psec" id="paket"><div class="wrapx"><div class="psec-h"><h2>Paket & Harga</h2><p>Masa aktif sampai hari ujian angkatanmu. Bayar aman lewat transfer bank, konfirmasi via WhatsApp.</p></div>
@@ -827,6 +829,120 @@ ACT.cobaUlang = () => { LS.del('gp_coba'); LS.del('gp_coba_quiz'); Object.keys(C
 AFTER.coba = () => { if (S.coba && S.coba.step === 'kerja') kuisTimer('coba'); };
 
 /* ---------- Daftar ---------- */
+/* ---------- FLASH CARD GRATIS (publik, tanpa login) — Des 2026 ----------
+ * Dek gratis: ★ Kata prioritas + 👤 Tokoh penting (人物), dari p.kartu.gratis (cache server).
+ * Data disimpan di HP (gp_kg) dan diperbarui di latar paling cepat tiap 6 jam.
+ * Progres hafalan hanya di HP (gp_kg_stt). Tandai kata sulit = fitur member. */
+const KG = { d: LS.get('gp_kg', null), sesi: null, err: '', p: null };
+const KG_DEK = {
+  pen: { ic: '⭐', w: 'y', lbl: '★ Kata prioritas', jdl: '｜大事《だいじ》な｜言葉《ことば》', sub: 'Kata yang paling sering keluar di ujian' },
+  tko: { ic: '👤', w: 'p', lbl: '👤 Tokoh penting', jdl: '｜人物《じんぶつ》', sub: 'Tokoh yang sering keluar di ujian' }
+};
+const kgStt = () => LS.get('gp_kg_stt', {}) || {};
+const kgKata = r => ({ id: r[0], jp: r[1], arti: r[2], cjp: r[3], cid: r[4], img: r[5] });
+const kgList = j => ((KG.d && KG.d[j]) || []).map(kgKata);
+function kgMuat(paksa) {
+  const d = KG.d;
+  if (d && !paksa && Date.now() - (d.t || 0) < 6 * 3600e3) return Promise.resolve(d);
+  if (KG.p) return KG.p;
+  KG.p = API.call('p.kartu.gratis', {}, { silent: !!d }).then(r => {
+    if (r && r.aktif === false) KG.d = { aktif: false, t: Date.now() };
+    else if (r && Array.isArray(r.pen)) KG.d = Object.assign({ aktif: true }, r, { t: Date.now() });
+    LS.set('gp_kg', KG.d); KG.err = ''; return KG.d;
+  }).catch(e => { KG.err = (e && e.message) || 'Gagal memuat flash card'; if (!d) throw e; return d; })
+    .finally(() => { KG.p = null; });
+  return KG.p;
+}
+function kgPromo(judul) {
+  return `<div class="card kg-promo mt4"><span class="chip pale">${ic('workspace_premium')} KHUSUS MEMBER</span>
+    <h3 class="mt2">${judul || 'Mau belajar lebih lengkap?'}</h3>
+    <ul class="kg-list">
+      <li>${ic('style')}<span>Semua kosakata per 単元 buku, bukan hanya kata prioritas</span></li>
+      <li>${ic('bookmark')}<span>Tandai kata dan soal yang sulit, progres tersimpan di akun</span></li>
+      <li>${ic('quiz')}<span>Bank soal 過去問 dengan pembahasan TRIK JITU</span></li>
+      <li>${ic('picture_as_pdf')}<span>Materi terjemahan bahasa Indonesia yang mudah dimengerti</span></li></ul>
+    <div class="row wrap gap2 mt3"><button class="btn btn-primary" data-go="akun">${ic('how_to_reg')} Daftar member</button><button class="btn btn-light" data-act="ke" data-to="paket">Lihat paket</button><button class="btn btn-light" data-go="coba">${ic('bolt')} Tes Gratis</button></div></div>`;
+}
+R.kartu = () => {
+  S.ui.title = 'Flash Card Gratis';
+  const d = KG.d;
+  if (!d) {
+    if (!KG.err) kgMuat().then(() => rerender('kartu'), () => rerender('kartu'));
+    return `<div class="wrapx kg-wrap">${KG.err ? `<div class="card empty">${ic('error')}<p>${esc(KG.err)}</p><button class="btn btn-primary mt3" data-act="kgUlang">Coba lagi</button></div>`
+      : '<div class="sk" style="height:130px"></div><div class="grid g2 mt4"><div class="sk" style="height:150px"></div><div class="sk" style="height:150px"></div></div>'}</div>`;
+  }
+  kgMuat().then(x => { if (x !== d && S.route === 'kartu' && !KG.sesi) render(false); }).catch(() => { });
+  if (d.aktif === false) return `<div class="wrapx kg-wrap"><div class="card empty">${ic('info')}<p>Flash card gratis sedang tidak tersedia.</p></div>${kgPromo()}</div>`;
+  if (KG.sesi) return kgKartuHTML();
+  const stt = kgStt();
+  const dek = j => {
+    const L = kgList(j); if (!L.length) return '';
+    const o = KG_DEK[j], h = L.filter(k => stt[k.id] === 'hafal').length, b = L.filter(k => stt[k.id] === 'belum').length, p = pct(h, L.length);
+    const st = p >= 100 ? '<span class="dek-st ok">✓ Selesai</span>' : h || b ? `<span class="dek-st">${h} hafal · ${b} belum</span>` : '<span class="dek-st">Belum dimulai</span>';
+    return `<div class="card dek dek-${o.w} hov tap" data-act="kgMulai" data-j="${j}" role="button" tabindex="0" aria-label="${esc(o.lbl)} · ${L.length} ${j === 'tko' ? 'tokoh' : 'kata'}">
+      <div class="dek-ic" aria-hidden="true"><span>${o.ic}</span></div>
+      <div class="dek-isi"><span class="dek-lbl">${o.lbl}</span><b class="dek-jdl jp">${furi(o.jdl)}</b><span class="dek-sub">${esc(o.sub)}</span>
+        <div class="dek-meta"><span class="dek-jml">${L.length} ${j === 'tko' ? 'tokoh' : 'kata'}</span>${st}</div></div>
+      <div class="dek-ring" style="--p:${p}"><b>${p}%</b></div></div>`;
+  };
+  const isi = dek('pen') + dek('tko');
+  return `<div class="wrapx kg-wrap">
+    <div class="kg-head"><span class="chip red">${ic('bolt')} GRATIS · tanpa daftar</span><h1 class="mt2">Flash Card Gratis</h1>
+      <p class="muted mt1">Hafalkan kata dan tokoh yang paling sering keluar di ujian, lengkap dengan furigana, arti, dan contoh kalimat. Satu putaran = 20 kartu.</p></div>
+    ${isi ? `<div class="grid g2 dek-grid mt4">${isi}</div><p class="tiny muted mt2">${ic('info')} Progres hafalanmu disimpan di HP ini.</p>` : `<div class="card empty mt4">${ic('info')}<p>Belum ada kartu gratis.</p></div>`}
+    ${kgPromo()}</div>`;
+};
+function kgKartuHTML() {
+  const F = KG.sesi, o = KG_DEK[F.j];
+  if (F.selesai) {
+    const stt = kgStt(), ids = [...new Set(F.deck.map(k => k.id))], h = ids.filter(id => stt[id] === 'hafal').length;
+    return `<div class="wrapx kg-wrap"><div class="card center kg-done"><div class="kg-emoji" aria-hidden="true">🎉</div><h2>Satu putaran selesai!</h2>
+      <p class="muted mt1">${h} hafal · ${ids.length - h} perlu diulang</p>
+      <div class="row wrap gap2 mt4" style="justify-content:center"><button class="btn btn-primary" data-act="kgMulai" data-j="${F.j}">${ic('replay')} Lanjut 20 kartu lagi</button><button class="btn btn-light" data-act="kgKeluar">${ic('arrow_back')} Pilih dek</button></div></div>
+      ${kgPromo('Mau semua kosakata per 単元 dan bank soal lengkap?')}</div>`;
+  }
+  const k = F.deck[F.i], s = kgStt()[k.id];
+  return `<div class="wrapx kg-wrap"><div style="max-width:620px;margin:0 auto;width:100%" class="col gap3 ${tgCls('kosa')}">
+    <div class="row-b"><button class="link" data-act="kgKeluar">${ic('arrow_back')} Pilih dek</button><span class="chip pale">${esc(o.lbl)}</span></div>
+    ${togBar('kosa')}
+    <div class="row-b"><span class="small muted">${F.i + 1} dari ${F.deck.length} kartu</span><span class="tiny bold" style="color:var(--c-red)">GRATIS</span></div>
+    <div class="bar"><i style="width:${pct(F.i + 1, F.deck.length)}%"></i></div>
+    <div class="fc-wrap"><div class="fc ${F.flip ? 'flip' : ''}" id="fc" data-act="kgBalik" role="button" aria-label="Balik kartu" tabindex="0">
+      <div class="face front"><div class="row"><span class="chip ghost">${s === 'hafal' ? 'Hafal ✓' : s === 'belum' ? 'Belum ↺' : 'Baru'}</span></div>
+        <div class="kanji">${furi(k.jp)}</div>
+        ${k.cjp ? `<div style="background:var(--c-s1);border-radius:12px;padding:10px 12px"><div class="tiny bold" style="color:var(--c-primary-2)">${ic('menu_book')} CONTOH KALIMAT</div><div class="jp mt1" style="font-size:15px;line-height:2.1">${furi(k.cjp)}</div></div>` : ''}
+        <div class="center tiny muted mt3">${ic('touch_app')} Sentuh kartu untuk lihat arti</div></div>
+      <div class="face back"><div class="terj"><div class="tiny bold" style="color:var(--c-primary-2);text-transform:uppercase">Arti bahasa Indonesia</div>
+        <div style="font-family:var(--f-head);font-size:22px;font-weight:700;color:var(--c-head)" class="mt1">${esc(k.arti)}</div></div>
+        <div class="jp mt3" style="font-size:20px;line-height:2.1">${furi(k.jp)}</div>
+        ${k.cid ? `<div class="mt3 terj" style="background:var(--c-pale);border-radius:12px;padding:10px 12px"><div class="jp small" style="line-height:2">${furi(k.cjp)}</div><div class="small mt1">${esc(k.cid)}</div></div>` : ''}
+        ${k.img ? `<img src="${esc(k.img)}" alt="" class="mt3" style="max-height:120px;object-fit:contain" loading="lazy">` : ''}
+        <div class="center tiny muted" style="margin-top:auto">${ic('touch_app')} Sentuh untuk kembali</div></div>
+    </div></div>
+    <button class="btn btn-light btn-block kd-btn kg-kunci" data-act="kgKunci">${ic('lock')} <span>Tandai kata sulit · khusus member</span></button>
+    <div class="row gap2"><button class="btn btn-bad f1" style="min-height:56px" data-act="kgHafal" data-v="belum">${ic('thumb_down')} Belum Hafal</button><button class="btn btn-ok f1" style="min-height:56px" data-act="kgHafal" data-v="hafal">${ic('check_circle')} Sudah Hafal</button></div>
+  </div></div>`;
+}
+ACT.kgMulai = el => {
+  const j = el.dataset.j, L = kgList(j), stt = kgStt();
+  if (!L.length) return toast('Dek ini belum ada isinya', 'warn');
+  const grup = s => acakList(L.filter(k => (stt[k.id] || '') === s));
+  KG.sesi = { j, deck: grup('belum').concat(grup(''), grup('hafal')).slice(0, 20), i: 0, flip: false, selesai: false };
+  render(true);
+};
+ACT.kgBalik = () => { const F = KG.sesi; if (!F) return; F.flip = !F.flip; const fc = $('#fc'); if (fc) fc.classList.toggle('flip', F.flip); };
+ACT.kgHafal = el => {
+  const F = KG.sesi; if (!F || F.selesai) return;
+  const k = F.deck[F.i], v = el.dataset.v, st = kgStt();
+  st[k.id] = v; LS.set('gp_kg_stt', st);
+  if (v === 'belum' && F.deck.length - F.i > 3 && F.deck.length < 30) F.deck.splice(F.i + 3, 0, k); // muncul lagi sebentar lagi
+  const fc = $('#fc'); if (fc) fc.classList.add(v === 'hafal' ? 'swipe-r' : 'swipe-l');
+  setTimeout(() => { if (F.i < F.deck.length - 1) { F.i++; F.flip = false; } else F.selesai = true; render(F.selesai); }, 180);
+};
+ACT.kgKeluar = () => { KG.sesi = null; render(true); };
+ACT.kgKunci = () => modal(kgPromo('Tandai kata sulit hanya untuk member'), { title: 'Fitur member' });
+ACT.kgUlang = () => { KG.err = ''; render(false); };
+
 R.daftar = p => {
   S.ui.title = 'Daftar';
   if (!S.pub) return '<div class="auth"><div class="sk" style="height:400px;width:100%;max-width:520px"></div></div>';
