@@ -1007,3 +1007,19 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
 .card.dek.dek-kosong{border-style:dashed;cursor:default;box-shadow:none}
 [data-theme=dark] .btn.td-on{background:rgba(124,58,237,.22);color:#D8C7FF}
 [data-theme=dark] .btn.td-on .ms,[data-theme=dark] .btn-ico.td-on{color:#C4B5FD}
+
+/* ===== Flash card gratis (publik) — Des 2026 ===== */
+.kg-wrap{max-width:820px;padding-top:20px;padding-bottom:48px}
+.kg-head h1{font-family:var(--f-head);font-size:clamp(26px,5vw,36px);color:var(--c-head);margin:0;line-height:1.2}
+.kg-promo{background:linear-gradient(135deg,var(--c-pale),var(--c-s2));box-shadow:none}
+.kg-promo h3{font-family:var(--f-head);color:var(--c-head);margin:0;font-size:19px}
+.kg-list{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-direction:column;gap:8px}
+.kg-list li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.5}
+.kg-list .ms{color:var(--c-primary-2);font-size:20px;flex:none}
+.kg-kunci{color:var(--c-muted)}
+.kg-done h2{font-family:var(--f-head);color:var(--c-head);margin:6px 0 0}
+.kg-emoji{font-size:44px;line-height:1}
+.band-kartu{background:#FFF6DB}
+[data-theme="dark"] .band-kartu{background:var(--c-s2)}
+.fc .face{overflow-y:auto;overscroll-behavior:contain}
+.kg-wrap .fc{min-height:390px}
