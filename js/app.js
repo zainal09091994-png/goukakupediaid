@@ -1106,6 +1106,7 @@ async function muatBoot(silent = false) {
 function terapkanBoot(d) {
   {
     const lama = S.boot ? JSON.stringify(S.boot) : '';
+    tdGabung(d, S.boot);
     S.boot = d; S.bootAt = Date.now(); recalcLocal();
     if (S.auth) { S.auth.nama = d.profil.nama; LS.set('gp_auth', S.auth); if (!d.profil.pratinjau) LS.set('gp_boot_' + S.auth.email, d); else LS.set('gp_boot_pratinjau', d); }
     if (lama !== JSON.stringify(S.boot) && S.route.startsWith('m/') && S.route !== 'm/kuis') render(false);
@@ -1643,7 +1644,7 @@ function matGrupHTML(kel, kosongLbl) {
 }
 ACT.matPart = el => { S.ui.matPart = el.dataset.v || ''; render(false); };
 const tgKosa = k => { const n = num(k.tangen); return TANGEN[n] ? n : 0; };
-const cocokKosa = f => k => (!f.ks || (!tgKosa(k) && k.kamoku === f.ks)) && (!f.tg || tgKosa(k) === +f.tg) && (!f.pen || k.penting) && (!f.kam || k.kamoku === f.kam || (tgKosa(k) && TANGEN[tgKosa(k)][4].some(i => KAMOKU_RESMI[i - 1] === f.kam)));
+const cocokKosa = f => k => (!f.td || tdAda('kosa', k.id)) && (!f.ks || (!tgKosa(k) && k.kamoku === f.ks)) && (!f.tg || tgKosa(k) === +f.tg) && (!f.pen || k.penting) && (!f.kam || k.kamoku === f.kam || (tgKosa(k) && TANGEN[tgKosa(k)][4].some(i => KAMOKU_RESMI[i - 1] === f.kam)));
 function dekKosaHTML(kam) {
   const B = S.boot, stt = B.kosakata_status, kartu = [];
   const dek = (o, list, data) => { const h = list.filter(k => stt[k.id] === 'hafal').length, b = list.filter(k => stt[k.id] === 'belum').length, p = pct(h, list.length);
@@ -1653,6 +1654,9 @@ function dekKosaHTML(kam) {
       <div class="dek-isi"><span class="dek-lbl">${o.lbl}</span><b class="dek-jdl jp">${furi(o.jdl)}</b><span class="dek-sub">${esc(o.sub)}</span>
         <div class="dek-meta"><span class="dek-jml">${list.length} kata</span>${st}</div></div>
       <div class="dek-ring" style="--p:${p}"><b>${p}%</b></div></div>`; };
+  const sulit = B.kosakata.filter(k => tdAda('kosa', k.id) && (!kam || cocokKosa({ kam })(k)));
+  kartu.push(sulit.length ? dek({ ic: '🔖', w: 'p', lbl: '🔖 Kata sulit', jdl: '｜難《むずか》しい｜言葉《ことば》', sub: 'Kata yang kamu tandai sendiri' }, sulit, `data-td="1" data-kam="${esc(kam)}"`)
+    : `<div class="card dek dek-p dek-kosong"><div class="dek-ic" aria-hidden="true"><span>🔖</span></div><div class="dek-isi"><span class="dek-lbl">🔖 Kata sulit</span><b class="dek-jdl jp">${furi('｜難《むずか》しい｜言葉《ことば》')}</b><span class="dek-sub">Masih kosong. Saat belajar flash card, tekan <b>Tandai kata sulit</b> pada kata yang susah diingat.</span></div></div>`);
   const pen = B.kosakata.filter(k => k.penting && (!kam || cocokKosa({ kam })(k)));
   if (pen.length) kartu.push(dek({ ic: '⭐', w: 'y', lbl: '★ Kata prioritas', jdl: kam ? kanaHeadRaw(kam) : '｜大事《だいじ》な｜言葉《ことば》', sub: kam ? 'Kata paling penting di 科目 ini' : 'Kata paling penting dari semua 単元' }, pen, `data-pen="1" data-kam="${esc(kam)}"`));
   const per = {}; B.kosakata.forEach(k => { const n = tgKosa(k); if (n && (!kam || cocokKosa({ kam })(k))) (per[n] = per[n] || []).push(k); });
@@ -1668,7 +1672,7 @@ function kosaList(daftar) {
   const stt = S.boot.kosakata_status;
   return daftar.map(k => { const s = stt[k.id]; return `<div class="card list-card"><div class="kbox" style="border-radius:50%;${s === 'hafal' ? 'background:#DCFCE7;color:#15803D' : s === 'belum' ? 'background:#FFDAD6;color:var(--c-bad)' : ''}">${ic(s === 'hafal' ? 'done' : s === 'belum' ? 'replay' : 'fiber_new')}</div>
     <div class="f1"><div class="row wrap"><span class="jp" style="font-size:19px;font-weight:700;line-height:2">${furi(k.jp)}</span>${k.penting ? '<span class="chip red">★ Prioritas</span>' : ''}${tgKosa(k) ? `<span class="chip pale">単元${tgKosa(k)}</span>` : ''}</div><div class="small muted terj">${esc(k.arti)}</div>${k.cjp ? `<div class="tiny mt1 jp" style="line-height:2">${furi(k.cjp)}</div>` : ''}${k.cid ? `<div class="tiny muted terj">${esc(k.cid)}</div>` : ''}</div>
-    <div class="col gap1" style="align-items:flex-end"><button class="btn-ico sm" data-act="lapor" data-tipe="kosakata" data-id="${esc(k.id)}" aria-label="Laporkan">${ic('flag')}</button></div></div>`; }).join('') || '<div class="card empty">Tidak ada kata yang cocok.</div>';
+    <div class="col gap1" style="align-items:flex-end">${kosaTdIco(k.id)}<button class="btn-ico sm" data-act="lapor" data-tipe="kosakata" data-id="${esc(k.id)}" aria-label="Laporkan">${ic('flag')}</button></div></div>`; }).join('') || '<div class="card empty">Tidak ada kata yang cocok.</div>';
 }
 /* Daftar kata: tampil setelah memilih 科目 atau mengetik kata; isi kata dimuat bila belum ada di HP */
 function kosaDaftarHTML(kam, q) {
@@ -1702,8 +1706,8 @@ AFTER['m/belajar'] = () => {
 /* ---------- Flashcard (kartu hafalan) ---------- */
 ACT.modeHafalan = async el => {
   const d = (el && el.dataset) || {}, B = S.boot, stt = B.kosakata_status, deck = [];
-  const f = { tg: d.tg || '', pen: d.pen || '', ks: d.ks || '', kam: d.tg || d.ks ? '' : (d.kam !== undefined ? d.kam : S.ui.kamoku || '') };
-  const label = f.tg ? `単元${f.tg} ${TANGEN[f.tg][2]}` : f.ks ? (f.ks === '人物' ? '👤 Tokoh Penting · 人物' : 'Kosakata Soal · ' + f.ks) : f.pen ? '★ Kata prioritas' + (f.kam ? ' · ' + f.kam : '') : (f.kam || 'Semua 科目');
+  const f = { tg: d.tg || '', pen: d.pen || '', ks: d.ks || '', td: d.td || '', kam: d.tg || d.ks ? '' : (d.kam !== undefined ? d.kam : S.ui.kamoku || '') };
+  const label = f.td ? '🔖 Kata sulit' + (f.kam ? ' · ' + f.kam : '') : f.tg ? `単元${f.tg} ${TANGEN[f.tg][2]}` : f.ks ? (f.ks === '人物' ? '👤 Tokoh Penting · 人物' : 'Kosakata Soal · ' + f.ks) : f.pen ? '★ Kata prioritas' + (f.kam ? ' · ' + f.kam : '') : (f.kam || 'Semua 科目');
   B.kosakata.filter(cocokKosa(f)).forEach(k => { const s = stt[k.id]; const n = s === 'belum' ? 3 : s === 'hafal' ? 1 : 2; for (let i = 0; i < n; i++) deck.push(k.id); if (k.penting && s !== 'hafal') deck.push(k.id); });
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   const uniq = []; deck.forEach(id => { if (uniq[uniq.length - 1] !== id) uniq.push(id); });
@@ -1736,9 +1740,25 @@ R['m/kartu'] = () => {
         ${k.img ? `<img src="${esc(k.img)}" alt="" class="mt3" style="max-height:120px;object-fit:contain" loading="lazy">` : ''}
         <div class="center tiny muted" style="margin-top:auto">${ic('touch_app')} Sentuh untuk kembali</div></div>
     </div></div>
+    ${kartuTdBtn(k.id)}
     <div class="row gap2"><button class="btn btn-bad f1" style="min-height:56px" data-act="hafal" data-v="belum">${ic('thumb_down')} Belum Hafal</button><button class="btn btn-ok f1" style="min-height:56px" data-act="hafal" data-v="hafal">${ic('check_circle')} Sudah Hafal</button></div>
     <div class="row-b"><button class="link" data-act="kartuNav" data-d="-1">${ic('chevron_left')} Sebelumnya</button><button class="link" data-act="kartuNav" data-d="1">Berikutnya ${ic('chevron_right')}</button></div>
     <div class="row card" style="background:linear-gradient(90deg,var(--c-pale),var(--c-s2));box-shadow:none">${stamp('sm')}<p class="small f1">Target hari ini: <b>15 kata hafal</b>. Kamu pasti bisa lulus Kaigo Fukushishi!</p></div></div>`;
+};
+function kartuTdBtn(id) {
+  const on = tdAda('kosa', id);
+  return `<button class="btn btn-light btn-block kd-btn ${on ? 'td-on' : ''}" data-act="tandaiKata" data-id="${esc(id)}" aria-pressed="${on}">${ic('bookmark', on ? 'fill' : '')} <span>${on ? 'Tersimpan di Kata sulit · ketuk untuk hapus' : 'Tandai kata sulit'}</span></button>`;
+}
+function kosaTdIco(id) {
+  const on = tdAda('kosa', id);
+  return `<button class="btn-ico sm kd-ico ${on ? 'td-on' : ''}" data-act="tandaiKata" data-id="${esc(id)}" data-kecil="1" aria-pressed="${on}" aria-label="${on ? 'Hapus dari Kata sulit' : 'Tandai kata sulit'}">${ic('bookmark', on ? 'fill' : '')}</button>`;
+}
+ACT.tandaiKata = el => {
+  const id = el.dataset.id; if (!id || !S.boot) return;
+  const on = !tdAda('kosa', id); tdSet('kosa', id, on);
+  const baru = document.createElement('div'); baru.innerHTML = el.dataset.kecil ? kosaTdIco(id) : kartuTdBtn(id);
+  el.replaceWith(baru.firstElementChild);
+  toast(on ? 'Disimpan ke dek Kata sulit' : 'Dihapus dari Kata sulit', on ? 'ok' : 'info', 1800);
 };
 ACT.balik = (el, e) => { if (e && e.target.closest('[data-act="lapor"]')) return; S.kartu.flip = !S.kartu.flip; $('#fc').classList.toggle('flip', S.kartu.flip); };
 ACT.kartuNav = el => { const F = S.kartu; F.i = (F.i + num(el.dataset.d) + F.deck.length) % F.deck.length; F.flip = false; render(false); };
@@ -2124,6 +2144,59 @@ ACT.terjemah = () => {
   const t = tgGet('soal'); t.terj = !t.terj; LS.set('gp_tg_soal', t); render(false);
 };
 
+/* ---------- TANDAI soal & kata sulit (Des 2026) ----------
+ * Tersimpan di akun lewat antrean sinkron yang sudah ada (tabel Progres, tipe tandai_soal / tandai_kosa).
+ * Server mengirim B.tandai = { soal: {id: waktu}, kosa: {id: waktu} }.
+ * Server lama (tanpa B.tandai): tanda tetap disimpan di HP dari data sebelumnya. */
+function tdGabung(d, lama) {
+  if (!d || typeof d !== 'object') return;
+  if (!d.tandai && lama && lama.tandai) d.tandai = lama.tandai;
+  if (!d.tandai || typeof d.tandai !== 'object') d.tandai = { soal: {}, kosa: {} };
+  ['soal', 'kosa'].forEach(j => { if (!d.tandai[j] || typeof d.tandai[j] !== 'object' || Array.isArray(d.tandai[j])) d.tandai[j] = {}; });
+  (OB.q || []).forEach(o => { // perubahan yang belum sampai ke server tetap berlaku
+    if (o.t !== 'progres' || !/^tandai_(soal|kosa)$/.test(o.tipe || '')) return;
+    const t = d.tandai[o.tipe.slice(7)];
+    if (o.selesai === false) delete t[o.item_id]; else t[o.item_id] = t[o.item_id] || new Date(o.w || Date.now()).toISOString();
+  });
+}
+function tdObj() { const B = S.boot; if (!B.tandai) tdGabung(B, null); return B.tandai; }
+const tdAda = (jenis, id) => !!(S.boot && S.boot.tandai && S.boot.tandai[jenis] && S.boot.tandai[jenis][id]);
+const tdList = jenis => Object.keys((S.boot && S.boot.tandai && S.boot.tandai[jenis]) || {});
+function tdSet(jenis, id, on) {
+  const B = S.boot; if (!B || !id) return;
+  const t = tdObj()[jenis];
+  if (on) t[id] = new Date().toISOString(); else delete t[id];
+  if (B.profil && B.profil.pratinjau) return;
+  OB.push({ t: 'progres', tipe: 'tandai_' + jenis, item_id: String(id), selesai: !!on });
+  if (S.auth) LS.set('gp_boot_' + S.auth.email, B);
+}
+function acakList(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* ---------- Pilih jumlah soal latihan cepat (Des 2026) ----------
+ * Pilihan terakhir diingat di HP (gp_jml_soal). Bila server mengirim B.jumlah_kamoku,
+ * pilihan yang melebihi jumlah soal 科目 disembunyikan dan diganti tombol "Semua (N)". */
+const JML_OPSI = [5, 10, 20, 30, 40, 50, 100];
+function jmlInfo(kam) {
+  const j = S.boot && S.boot.jumlah_kamoku; let N = 0;
+  if (j && typeof j === 'object') N = kam ? num(j[kam]) : Object.keys(j).reduce((a, k) => a + num(j[k]), 0);
+  const ops = JML_OPSI.filter(n => !N || n < N), semua = N > 0 && N <= 100;
+  const p = num(LS.get('gp_jml_soal')) || 20;
+  if (semua && p >= N) return { N, ops, semua, pilih: N, isSemua: true };
+  return { N, ops, semua, pilih: ops.filter(n => n <= p).pop() || ops[0] || N || 20, isSemua: false };
+}
+function jmlBoxHTML(kam) {
+  const x = jmlInfo(kam);
+  const chip = (v, t, on) => `<button type="button" class="${on ? 'on' : ''}" data-act="jmlSoal" data-v="${v}" aria-pressed="${on}">${t}</button>`;
+  return `<div class="jml-box"><span class="jml-lbl">Jumlah soal</span>
+    <div class="jml-chips" role="group" aria-label="Pilih jumlah soal">${x.ops.map(n => chip(n, n, !x.isSemua && n === x.pilih)).join('')}${x.semua ? chip(x.N, `Semua (${x.N})`, x.isSemua) : ''}</div>
+    ${x.semua && kam ? `<span class="tiny muted">${esc(kam)} punya ${x.N} soal.</span>` : ''}</div>
+    <button class="btn btn-primary jml-mulai" data-act="acak">${ic('shuffle')} ${x.isSemua ? `Mulai semua (${x.N} soal)` : `Mulai ${x.pilih} soal`}</button>`;
+}
+const kamLatihan = () => ($('#selKam') ? $('#selKam').value : (S.ui.soalKam || ''));
+function segarkanJml() { const b = $('#jmlBox'); if (b) b.innerHTML = jmlBoxHTML(kamLatihan()); }
+ACT.jmlSoal = el => { LS.set('gp_jml_soal', num(el.dataset.v) || 20); segarkanJml(); };
+AFTER['m/soal'] = () => { const s = $('#selKam'); if (s) s.addEventListener('change', () => { S.ui.soalKam = s.value; segarkanJml(); }); };
+
 /* ---------- BANK SOAL DAN TRIK JITU (halaman Soal) ---------- */
 const SESI_MENIT = { '午前': 105, '午後': 115 };
 R['m/soal'] = () => {
@@ -2134,9 +2207,11 @@ R['m/soal'] = () => {
     ${aktif && !aktif.selesai ? `<div class="card row" style="border-left:4px solid var(--c-amber)">${ic('pending_actions')}<div class="f1"><b class="small">Lanjutkan: ${furi(aktif.label)}</b><div class="tiny muted">${Object.keys(aktif.jawab).length}/${aktif.soal.length} dijawab${aktif.mode === 'ujian' ? ' · timer tetap berjalan' : ''}</div></div><button class="btn btn-primary btn-sm" data-act="lanjutKuis">Lanjut</button></div>` : ''}
     ${togBar('soal')}
     <div class="card col gap3"><div class="row-b wrap"><b>Latihan cepat</b><span class="tiny muted">Pembahasan langsung setelah menjawab</span></div>
-      <div class="row wrap gap2"><select class="inp f1" id="selKam" style="min-width:200px;border-radius:999px" aria-label="Pilih 科目"><option value="">Acak dari semua 科目</option>${kams.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select>
-      <button class="btn btn-primary" data-act="acak">${ic('shuffle')} Mulai 20 soal</button>
-      <button class="btn btn-light" data-act="ulangSalah" ${B.salah.length ? '' : 'disabled'}>${ic('replay')} Ulangi yang salah (${B.salah.length})</button></div></div>
+      <select class="inp" id="selKam" style="border-radius:999px" aria-label="Pilih 科目"><option value="">Acak dari semua 科目</option>${kams.map(k => `<option value="${esc(k)}" ${S.ui.soalKam === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+      <div class="col gap2" id="jmlBox">${jmlBoxHTML(kams.indexOf(S.ui.soalKam) > -1 ? S.ui.soalKam : '')}</div>
+      <div class="row wrap gap2 jml-ulang"><button class="btn btn-light" data-act="ulangSalah" ${B.salah.length ? '' : 'disabled'}>${ic('replay')} Ulangi yang salah (${B.salah.length})</button>
+      <button class="btn btn-light" data-act="ulangTandai" ${tdList('soal').length ? '' : 'disabled'}>${ic('bookmark')} Ulangi yang ditandai (${tdList('soal').length})</button></div>
+      ${tdList('soal').length ? '' : `<span class="tiny muted">${ic('bookmark')} Tekan <b>Tandai</b> saat mengerjakan soal yang sulit, lalu ulangi di sini.</span>`}</div>
     ${grp.map(g => { const l = B.paket_soal.filter(p => p.jenis === g[0]); return l.length ? `<section><div class="row-b mb2"><h3 class="row jp">${ic(g[2])} ${g[1]}</h3><span class="tiny muted">${l.length} paket · ${g[3]}</span></div>
       <div class="grid g3">${l.map(p => paketKartu(p, aktif)).join('')}</div></section>` : ''; }).join('')}
     ${trikSiapUnduh()}</div>`;
@@ -2265,8 +2340,22 @@ async function lengkapiKasus(soal) {
 }
 ACT.lanjutKuis = () => { S.quiz = LS.get('gp_quiz'); go('m/kuis'); };
 ACT.acak = async () => {
-  const kam = $('#selKam') ? $('#selKam').value : '';
-  try { const soal = await lengkapiKasus(await API.call('m.soal.acak', { kamoku: kam, n: 20 }) || []); if (!soal.length) return toast('Belum ada soal untuk pilihan ini', 'warn'); mulaiLatihanBebas(soal, kam ? 'Latihan ' + kam : 'Acak 20 soal', 'acak'); } catch (e) { toast(e.message, 'err'); }
+  const kam = kamLatihan(), x = jmlInfo(kam), n = Math.max(5, Math.min(100, x.pilih || 20));
+  try {
+    const soal = await lengkapiKasus(await API.call('m.soal.acak', { kamoku: kam, n }) || []);
+    if (!soal.length) return toast('Belum ada soal untuk pilihan ini', 'warn');
+    if (soal.length < n) toast(`Soal yang tersedia ${soal.length}, semuanya ditampilkan.`, 'info', 3500);
+    mulaiLatihanBebas(soal, kam ? 'Latihan ' + kam : `Acak ${soal.length} soal`, 'acak');
+  } catch (e) { toast(e.message, 'err'); }
+};
+ACT.ulangTandai = async () => {
+  const ids = acakList(tdList('soal')).slice(0, 100);
+  if (!ids.length) return toast('Belum ada soal yang ditandai. Tekan Tandai saat mengerjakan soal yang sulit.', 'info');
+  try {
+    const soal = await lengkapiKasus(await API.call('m.soal.ids', { ids }) || []);
+    if (!soal.length) return toast('Soal yang ditandai belum bisa dibuka.', 'warn');
+    mulaiLatihanBebas(acakList(soal), 'Ulangi yang ditandai', 'ulang_tandai');
+  } catch (e) { toast(e.message, 'err'); }
 };
 ACT.ulangSalah = async () => {
   const ids = (S.boot.salah || []).slice(0, 60); if (!ids.length) return toast('Belum ada soal yang salah \uD83D\uDC4D');
@@ -2298,9 +2387,9 @@ function kuisHTML(Q) {
   const terj = tgGet('soal').terj;
   const dijawab = Object.keys(Q.jawab).length;
   const pn = pakaiNomor(Q.soal);
-  const nav = `<div class="qnav">${Q.soal.map((s, i) => { const j = Q.jawab[s.id]; let c = ''; if (review || (!ujian && Q.cek[s.id])) c = j === undefined ? '' : kunciBenar(j, s.kunci) ? 'ok' : 'bad'; else if (j !== undefined) c = 'ans'; return `<button class="${c} ${i === Q.idx ? 'cur' : ''} ${Q.ragu[s.id] ? 'ragu' : ''}" data-act="keSoal" data-i="${i}" aria-label="Soal ${noSoal(Q.soal, i, pn)}">${noSoal(Q.soal, i, pn)}</button>`; }).join('')}</div>`;
+  const nav = `<div class="qnav">${Q.soal.map((s, i) => { const j = Q.jawab[s.id]; let c = ''; if (review || (!ujian && Q.cek[s.id])) c = j === undefined ? '' : kunciBenar(j, s.kunci) ? 'ok' : 'bad'; else if (j !== undefined) c = 'ans'; return `<button class="${c} ${i === Q.idx ? 'cur' : ''} ${Q.ragu[s.id] ? 'ragu' : ''} ${!Q.coba && tdAda('soal', s.id) ? 'td' : ''}" data-act="keSoal" data-i="${i}" aria-label="Soal ${noSoal(Q.soal, i, pn)}">${noSoal(Q.soal, i, pn)}</button>`; }).join('')}</div>`;
   const top = `<div class="q-top"><div class="card row-b wrap" style="padding:10px 14px"><div class="row wrap gap2"><span class="chip jp">${esc(Q.jenis)}</span><b class="small">Soal ${noSoal(Q.soal, Q.idx, pn)}${pn ? ` <span class="tiny muted">(${Q.idx + 1} dari ${n})</span>` : ` dari ${n}`}</b>${ujian ? `<span class="tiny muted">${dijawab} dijawab</span>` : ''}${togBar('soal', 1)}</div>
-    <div class="row gap2 wrap">${ujian ? `<button class="btn btn-light btn-sm" data-act="ragu">${ic('flag', Q.ragu[q.id] ? 'fill' : '')} <span style="color:${Q.ragu[q.id] ? 'var(--c-amber)' : 'inherit'}">Ragu-ragu</span></button><span class="timer" id="qTimer" aria-live="off">${ic('timer')}<span>--:--</span></span>` : review ? '<span class="chip pale">Mode pembahasan</span>' : `<span class="chip ok">${ic('bolt')} Pembahasan langsung</span>`}</div></div></div>`;
+    <div class="row gap2 wrap">${tdBtnSoal(Q, q, sudah)}${ujian ? `<button class="btn btn-light btn-sm" data-act="ragu">${ic('flag', Q.ragu[q.id] ? 'fill' : '')} <span style="color:${Q.ragu[q.id] ? 'var(--c-amber)' : 'inherit'}">Ragu-ragu</span></button><span class="timer" id="qTimer" aria-live="off">${ic('timer')}<span>--:--</span></span>` : review ? '<span class="chip pale">Mode pembahasan</span>' : `<span class="chip ok">${ic('bolt')} Pembahasan langsung</span>`}</div></div></div>`;
   const side = `<div class="col gap3">${sudah ? trikHTML(q) || '<div class="card small muted">TRIK JITU untuk soal ini belum tersedia.</div>' : ''}
     <div class="card col gap3 ${sudah ? 'only-d' : ''}"><div class="row-b"><b class="small">Navigasi Cepat (${rentangNo(Q.soal, pn)})</b>${ujian ? '' : `<span class="tiny muted">${Object.keys(Q.cek).length}/${n} dibahas</span>`}</div>${nav}
       ${review ? '' : `<button class="btn ${ujian ? 'btn-red' : 'btn-primary'} btn-block" data-act="selesaiKuis">${ic('flag')} ${ujian ? 'Selesai & Kumpulkan' : 'Selesai Latihan'}</button>`}</div></div>`;
@@ -2336,6 +2425,19 @@ ACT.jawab = el => {
 };
 ACT.qNav = el => { const Q = S.quiz; Q.idx = Math.max(0, Math.min(Q.soal.length - 1, Q.idx + num(el.dataset.d))); simpanKuis(); render(true); };
 ACT.keSoal = el => { closeModal(); S.quiz.idx = num(el.dataset.i); simpanKuis(); render(true); };
+function tdBtnSoal(Q, q, sudah) {
+  if (Q.coba || !S.boot || !q) return '';
+  const on = tdAda('soal', q.id);
+  if (on && sudah && Q.tag === 'ulang_tandai') return `<button class="btn btn-ok btn-sm" data-act="tandaiSoal">${ic('task_alt')} Sudah paham, hapus tanda</button>`;
+  return `<button class="btn btn-light btn-sm ${on ? 'td-on' : ''}" data-act="tandaiSoal" aria-pressed="${on}" title="${on ? 'Hapus tanda' : 'Tandai soal sulit untuk diulang nanti'}">${ic('bookmark', on ? 'fill' : '')} ${on ? 'Ditandai' : 'Tandai'}</button>`;
+}
+ACT.tandaiSoal = () => {
+  const Q = S.quiz; if (!Q || Q.coba) return;
+  const q = Q.soal[Q.idx], on = !tdAda('soal', q.id);
+  tdSet('soal', q.id, on);
+  toast(on ? 'Soal ditandai. Ulangi nanti dari Bank Soal.' : (Q.tag === 'ulang_tandai' ? 'Bagus! Tanda dihapus.' : 'Tanda dihapus'), on ? 'ok' : 'info', 2200);
+  render(false);
+};
 ACT.ragu = () => { const Q = S.quiz, id = Q.soal[Q.idx].id; if (Q.ragu[id]) delete Q.ragu[id]; else Q.ragu[id] = 1; simpanKuis(); render(false); };
 ACT.daftarSoal = () => { const Q = S.quiz; modal(`<div class="row wrap gap3 tiny muted mb3"><span class="row gap1"><i style="width:12px;height:12px;border-radius:4px;background:var(--c-primary-2);display:inline-block"></i>Dijawab</span><span class="row gap1"><i style="width:12px;height:12px;border-radius:50%;background:var(--c-amber);display:inline-block"></i>Ragu-ragu</span></div>${$('.qnav') ? $('.qnav').outerHTML : ''}${Q.mode !== 'review' ? `<button class="btn ${Q.mode === 'ujian' ? 'btn-red' : 'btn-primary'} btn-block mt4" data-act="selesaiKuis">${ic('flag')} Selesai & Kumpulkan</button>` : ''}`, { title: 'Daftar Soal' }); };
 ACT.selesaiKuis = () => { closeModal(); selesaiKuis(false); };
@@ -2541,7 +2643,7 @@ R['m/riwayat'] = () => {
     <div class="grid g2" style="align-items:start"><div class="card"><h3 class="mb3">Nilai per 科目 (semua latihan)</h3>${hbars(per, B.garis_aman)}</div>
     <div class="card"><h3>Perkembangan 模擬試験</h3>${lineChart(mogi.map(h => ({ l: fTgl(h.selesai).slice(0, 6), v: pct(h.skor, h.total) })), B.garis_aman)}</div></div>
     <div class="card row-b wrap"><div><h3>Soal yang sering salah</h3><p class="small muted">${B.salah.length} soal masih salah di percobaan terakhir.</p></div><button class="btn btn-primary" data-act="ulangSalah" ${B.salah.length ? '' : 'disabled'}>${ic('replay')} Ulangi soal yang salah</button></div>
-    <div class="card"><h3 class="mb3">Riwayat pengerjaan</h3><div class="col gap2">${B.hasil.slice().reverse().map(h => { const v = pct(h.skor, h.total); return `<div class="list-card" style="padding:8px 0;border-bottom:1px solid var(--c-line)"><div class="kbox ${h.jenis === '模擬試験' ? 'red' : ''}" style="font-size:12px">${h.jenis === '模擬試験' ? '模擬' : '練習'}</div><div class="f1"><b class="small jp">${furi(nama[h.paket_soal_id] || (h.paket_soal_id === 'ulang_salah' ? 'Ulangi yang salah' : 'Latihan acak'))}</b><div class="tiny muted">${fRel(h.selesai)} · ${h.skor}/${h.total}</div></div><b style="color:${v >= B.garis_aman ? 'var(--c-ok)' : 'var(--c-amber)'}">${v}%</b>${String(h.id).charAt(0) !== 'L' ? `<button class="btn-ico sm" data-act="detailHasil" data-id="${esc(h.id)}" aria-label="Detail">${ic('chevron_right')}</button>` : ''}</div>`; }).join('') || '<div class="empty">Belum ada riwayat. Yuk mulai latihan!</div>'}</div></div>`;
+    <div class="card"><h3 class="mb3">Riwayat pengerjaan</h3><div class="col gap2">${B.hasil.slice().reverse().map(h => { const v = pct(h.skor, h.total); return `<div class="list-card" style="padding:8px 0;border-bottom:1px solid var(--c-line)"><div class="kbox ${h.jenis === '模擬試験' ? 'red' : ''}" style="font-size:12px">${h.jenis === '模擬試験' ? '模擬' : '練習'}</div><div class="f1"><b class="small jp">${furi(nama[h.paket_soal_id] || (h.paket_soal_id === 'ulang_salah' ? 'Ulangi yang salah' : h.paket_soal_id === 'ulang_tandai' ? 'Ulangi yang ditandai' : 'Latihan acak'))}</b><div class="tiny muted">${fRel(h.selesai)} · ${h.skor}/${h.total}</div></div><b style="color:${v >= B.garis_aman ? 'var(--c-ok)' : 'var(--c-amber)'}">${v}%</b>${String(h.id).charAt(0) !== 'L' ? `<button class="btn-ico sm" data-act="detailHasil" data-id="${esc(h.id)}" aria-label="Detail">${ic('chevron_right')}</button>` : ''}</div>`; }).join('') || '<div class="empty">Belum ada riwayat. Yuk mulai latihan!</div>'}</div></div>`;
 };
 function lineChart(pts, aman) {
   if (!pts.length) return '<div class="empty small">Belum ada 模擬試験. Kerjakan simulasi pertamamu!</div>';
