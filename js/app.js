@@ -2217,7 +2217,7 @@ function kunciBenar(pilih, kunci) { if (pilih === undefined || pilih === null ||
   const kunci = String(q.kunci || ''), tampil = !!o.tampilKunci, pilih = o.pilih === undefined ? '' : String(o.pilih);
   const an = tampil ? parseAnalisa(q.analisa) : [];
   return `<article class="q-card col gap3" aria-label="Soal ${o.nomor || q.nomor || ''}">
-    <div class="row-b wrap"><div class="row wrap"><span class="flex" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--c-primary);color:#fff;font-weight:800;font-family:var(--f-head)">${o.nomor || q.nomor || ''}</span><span class="chip pale jp">${ic('medical_services')} ${esc(q.kamoku || '')}</span>${q.sesi ? `<span class="chip ghost jp">${esc(q.sesi)}${q.bagian ? ' · ' + esc(q.bagian) + 'パート' : ''}</span>` : ''}</div>
+    <div class="row-b wrap"><div class="row wrap"><span class="flex" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--c-primary);color:#fff;font-weight:800;font-family:var(--f-head)">${o.nomor || q.nomor || ''}</span><span class="chip pale jp">${ic('medical_services')} ${esc(q.kamoku || '')}</span>${skChip(String(q.sering || ''))}${q.sesi ? `<span class="chip ghost jp">${esc(q.sesi)}${q.bagian ? ' · ' + esc(q.bagian) + 'パート' : ''}</span>` : ''}</div>
       ${o.noLapor ? '' : `<button class="btn-ico sm" data-act="lapor" data-tipe="${tampil ? 'pembahasan' : 'soal'}" data-id="${esc(q.id)}" aria-label="Laporkan soal">${ic('flag')}</button>`}</div>
     <div class="q-text">${furi(q.soal_jp)}</div>
     ${q.gambar ? `<img src="${esc(q.gambar)}" alt="Gambar soal" loading="lazy" style="border-radius:12px;max-height:340px;object-fit:contain;background:#fff">` : ''}
@@ -2294,7 +2294,7 @@ function acakList(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 const JML_OPSI = [5, 10, 20, 30, 40, 50, 100];
 function jmlInfo(kam) {
   const j = S.boot && S.boot.jumlah_kamoku; let N = 0;
-  if (j && typeof j === 'object') N = kam ? num(j[kam]) : Object.keys(j).reduce((a, k) => a + num(j[k]), 0);
+  if (j && typeof j === 'object' && !LS.get('gp_sering')) N = kam ? num(j[kam]) : Object.keys(j).reduce((a, k) => a + num(j[k]), 0);
   const ops = JML_OPSI.filter(n => !N || n < N), semua = N > 0 && N <= 100;
   const p = num(LS.get('gp_jml_soal')) || 20;
   if (semua && p >= N) return { N, ops, semua, pilih: N, isSemua: true };
@@ -2303,7 +2303,11 @@ function jmlInfo(kam) {
 function jmlBoxHTML(kam) {
   const x = jmlInfo(kam);
   const chip = (v, t, on) => `<button type="button" class="${on ? 'on' : ''}" data-act="jmlSoal" data-v="${v}" aria-pressed="${on}">${t}</button>`;
-  return `<div class="jml-box"><span class="jml-lbl">Jumlah soal</span>
+  const sk = !!LS.get('gp_sering'), chipS = (v, t, on) => `<button type="button" class="${on ? 'on' : ''}" data-act="seringSoal" data-v="${v}" aria-pressed="${on}">${t}</button>`;
+  return `<div class="jml-box"><span class="jml-lbl">Jenis soal</span>
+    <div class="jml-chips" role="group" aria-label="Pilih jenis soal">${chipS(0, 'Semua soal', !sk)}${chipS(1, '★ Sering keluar ujian', sk)}</div>
+    ${sk ? '<span class="tiny muted">Hanya soal bertanda ★★★ / ★★: topiknya keluar di 3 ujian resmi atau lebih (第33〜38回).</span>' : ''}</div>
+    <div class="jml-box"><span class="jml-lbl">Jumlah soal</span>
     <div class="jml-chips" role="group" aria-label="Pilih jumlah soal">${x.ops.map(n => chip(n, n, !x.isSemua && n === x.pilih)).join('')}${x.semua ? chip(x.N, `Semua (${x.N})`, x.isSemua) : ''}</div>
     ${x.semua && kam ? `<span class="tiny muted">${esc(kam)} punya ${x.N} soal.</span>` : ''}</div>
     <button class="btn btn-primary jml-mulai" data-act="acak">${ic('shuffle')} ${x.isSemua ? `Mulai semua (${x.N} soal)` : `Mulai ${x.pilih} soal`}</button>`;
@@ -2311,6 +2315,10 @@ function jmlBoxHTML(kam) {
 const kamLatihan = () => ($('#selKam') ? $('#selKam').value : (S.ui.soalKam || ''));
 function segarkanJml() { const b = $('#jmlBox'); if (b) b.innerHTML = jmlBoxHTML(kamLatihan()); }
 ACT.jmlSoal = el => { LS.set('gp_jml_soal', num(el.dataset.v) || 20); segarkanJml(); };
+ACT.seringSoal = el => { LS.set('gp_sering', el.dataset.v === '1' ? 1 : 0); segarkanJml(); };
+/* Tanda bintang soal yang sering keluar (kolom sering_keluar: '3' = ★★★, '2' = ★★) */
+const skBt = s => `<span style="font-size:16px;line-height:1;letter-spacing:-1px;margin-right:2px;text-shadow:0 0 1px currentColor">${s}</span>`;
+const skChip = v => (v === '3' ? `<span class="chip red" title="Topiknya keluar di 4 ujian resmi atau lebih">${skBt('★★★')} Sangat sering keluar</span>` : v === '2' ? `<span class="chip amber" title="Topiknya keluar di 3 ujian resmi">${skBt('★★')} Sering keluar</span>` : '');
 AFTER['m/soal'] = () => { const s = $('#selKam'); if (s) s.addEventListener('change', () => { S.ui.soalKam = s.value; segarkanJml(); }); };
 
 /* ---------- BANK SOAL DAN TRIK JITU (halaman Soal) ---------- */
@@ -2456,12 +2464,13 @@ async function lengkapiKasus(soal) {
 }
 ACT.lanjutKuis = () => { S.quiz = LS.get('gp_quiz'); go('m/kuis'); };
 ACT.acak = async () => {
-  const kam = kamLatihan(), x = jmlInfo(kam), n = Math.max(5, Math.min(100, x.pilih || 20));
+  const kam = kamLatihan(), x = jmlInfo(kam), n = Math.max(5, Math.min(100, x.pilih || 20)), sk = !!LS.get('gp_sering');
   try {
-    const soal = await lengkapiKasus(await API.call('m.soal.acak', { kamoku: kam, n }) || []);
+    const soal = await lengkapiKasus(await API.call('m.soal.acak', sk ? { kamoku: kam, n, sering: 1 } : { kamoku: kam, n }) || []);
     if (!soal.length) return toast('Belum ada soal untuk pilihan ini', 'warn');
-    if (soal.length < n) toast(`Soal yang tersedia ${soal.length}, semuanya ditampilkan.`, 'info', 3500);
-    mulaiLatihanBebas(soal, kam ? 'Latihan ' + kam : `Acak ${soal.length} soal`, 'acak');
+    if (sk && !soal.some(q => q.sering)) toast('Tanda ★ belum aktif di server. Soal ditampilkan acak biasa.', 'warn', 4000);
+    else if (soal.length < n) toast(`Soal yang tersedia ${soal.length}, semuanya ditampilkan.`, 'info', 3500);
+    mulaiLatihanBebas(soal, (sk ? '★ Sering keluar · ' : '') + (kam ? 'Latihan ' + kam : `Acak ${soal.length} soal`), sk ? 'acak_sering' : 'acak');
   } catch (e) { toast(e.message, 'err'); }
 };
 ACT.ulangTandai = async () => {
@@ -2759,7 +2768,7 @@ R['m/riwayat'] = () => {
     <div class="grid g2" style="align-items:start"><div class="card"><h3 class="mb3">Nilai per 科目 (semua latihan)</h3>${hbars(per, B.garis_aman)}</div>
     <div class="card"><h3>Perkembangan 模擬試験</h3>${lineChart(mogi.map(h => ({ l: fTgl(h.selesai).slice(0, 6), v: pct(h.skor, h.total) })), B.garis_aman)}</div></div>
     <div class="card row-b wrap"><div><h3>Soal yang sering salah</h3><p class="small muted">${B.salah.length} soal masih salah di percobaan terakhir.</p></div><button class="btn btn-primary" data-act="ulangSalah" ${B.salah.length ? '' : 'disabled'}>${ic('replay')} Ulangi soal yang salah</button></div>
-    <div class="card"><h3 class="mb3">Riwayat pengerjaan</h3><div class="col gap2">${B.hasil.slice().reverse().map(h => { const v = pct(h.skor, h.total); return `<div class="list-card" style="padding:8px 0;border-bottom:1px solid var(--c-line)"><div class="kbox ${h.jenis === '模擬試験' ? 'red' : ''}" style="font-size:12px">${h.jenis === '模擬試験' ? '模擬' : '練習'}</div><div class="f1"><b class="small jp">${furi(nama[h.paket_soal_id] || (h.paket_soal_id === 'ulang_salah' ? 'Ulangi yang salah' : h.paket_soal_id === 'ulang_tandai' ? 'Ulangi yang ditandai' : 'Latihan acak'))}</b><div class="tiny muted">${fRel(h.selesai)} · ${h.skor}/${h.total}</div></div><b style="color:${v >= B.garis_aman ? 'var(--c-ok)' : 'var(--c-amber)'}">${v}%</b>${String(h.id).charAt(0) !== 'L' ? `<button class="btn-ico sm" data-act="detailHasil" data-id="${esc(h.id)}" aria-label="Detail">${ic('chevron_right')}</button>` : ''}</div>`; }).join('') || '<div class="empty">Belum ada riwayat. Yuk mulai latihan!</div>'}</div></div>`;
+    <div class="card"><h3 class="mb3">Riwayat pengerjaan</h3><div class="col gap2">${B.hasil.slice().reverse().map(h => { const v = pct(h.skor, h.total); return `<div class="list-card" style="padding:8px 0;border-bottom:1px solid var(--c-line)"><div class="kbox ${h.jenis === '模擬試験' ? 'red' : ''}" style="font-size:12px">${h.jenis === '模擬試験' ? '模擬' : '練習'}</div><div class="f1"><b class="small jp">${furi(nama[h.paket_soal_id] || (h.paket_soal_id === 'ulang_salah' ? 'Ulangi yang salah' : h.paket_soal_id === 'ulang_tandai' ? 'Ulangi yang ditandai' : h.paket_soal_id === 'acak_sering' ? '★ Latihan soal sering keluar' : 'Latihan acak'))}</b><div class="tiny muted">${fRel(h.selesai)} · ${h.skor}/${h.total}</div></div><b style="color:${v >= B.garis_aman ? 'var(--c-ok)' : 'var(--c-amber)'}">${v}%</b>${String(h.id).charAt(0) !== 'L' ? `<button class="btn-ico sm" data-act="detailHasil" data-id="${esc(h.id)}" aria-label="Detail">${ic('chevron_right')}</button>` : ''}</div>`; }).join('') || '<div class="empty">Belum ada riwayat. Yuk mulai latihan!</div>'}</div></div>`;
 };
 function lineChart(pts, aman) {
   if (!pts.length) return '<div class="empty small">Belum ada 模擬試験. Kerjakan simulasi pertamamu!</div>';
