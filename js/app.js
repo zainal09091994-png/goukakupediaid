@@ -2213,11 +2213,18 @@ function parseKosa(s) {
     return { jp: m ? '｜' + m[1] + '《' + m[2] + '》' : w, arti: arti || '' };
   });
 }
+/* Asal soal (paket + nomor asli), dipakai di latihan campuran/acak */
+function asalSoal(q) {
+  const pid = String(q.paket_soal_id || ''), daftar = (S.boot && S.boot.paket_soal) || (S.adm && S.adm.paket_soal) || [];
+  const p = daftar.find(x => x.id === pid); let nama = p ? plainJP(p.nama) : '';
+  if (!nama) { const m = pid.match(/^PS-([KMR])(\d+)$/); if (m) nama = m[1] === 'K' ? `第${+m[2]}回 過去問` : (m[1] === 'M' ? '模擬試験' : '練習問題') + ` 第${+m[2]}回`; }
+  return nama ? nama + (q.nomor ? ` · 問${q.nomor}` : '') : '';
+}
 function kunciBenar(pilih, kunci) { if (pilih === undefined || pilih === null || pilih === '') return false; return String(kunci || '').split(',').map(s => s.trim()).includes(String(pilih).trim()); } function soalHTML(q, o = {}) {
   const kunci = String(q.kunci || ''), tampil = !!o.tampilKunci, pilih = o.pilih === undefined ? '' : String(o.pilih);
   const an = tampil ? parseAnalisa(q.analisa) : [];
   return `<article class="q-card col gap3" aria-label="Soal ${o.nomor || q.nomor || ''}">
-    <div class="row-b wrap"><div class="row wrap"><span class="flex" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--c-primary);color:#fff;font-weight:800;font-family:var(--f-head)">${o.nomor || q.nomor || ''}</span><span class="chip pale jp">${ic('medical_services')} ${esc(q.kamoku || '')}</span>${skChip(String(q.sering || ''))}${q.sesi ? `<span class="chip ghost jp">${esc(q.sesi)}${q.bagian ? ' · ' + esc(q.bagian) + 'パート' : ''}</span>` : ''}</div>
+    <div class="row-b wrap"><div class="row wrap"><span class="flex" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--c-primary);color:#fff;font-weight:800;font-family:var(--f-head)">${o.nomor || q.nomor || ''}</span><span class="chip pale jp">${ic('medical_services')} ${esc(q.kamoku || '')}</span>${skChip(String(q.sering || ''))}${o.asal && asalSoal(q) ? `<span class="chip ghost jp" style="font-weight:700">${ic('quiz')} ${esc(asalSoal(q))}</span>` : ''}${q.sesi ? `<span class="chip ghost jp">${esc(q.sesi)}${q.bagian ? ' · ' + esc(q.bagian) + 'パート' : ''}</span>` : ''}</div>
       ${o.noLapor ? '' : `<button class="btn-ico sm" data-act="lapor" data-tipe="${tampil ? 'pembahasan' : 'soal'}" data-id="${esc(q.id)}" aria-label="Laporkan soal">${ic('flag')}</button>`}</div>
     <div class="q-text">${furi(q.soal_jp)}</div>
     ${q.gambar ? `<img src="${esc(q.gambar)}" alt="Gambar soal" loading="lazy" style="border-radius:12px;max-height:340px;object-fit:contain;background:#fff">` : ''}
@@ -2518,7 +2525,7 @@ function kuisHTML(Q) {
   const side = `<div class="col gap3">${sudah ? trikHTML(q) || '<div class="card small muted">TRIK JITU untuk soal ini belum tersedia.</div>' : ''}
     <div class="card col gap3 ${sudah ? 'only-d' : ''}"><div class="row-b"><b class="small">Navigasi Cepat (${rentangNo(Q.soal, pn)})</b>${ujian ? '' : `<span class="tiny muted">${Object.keys(Q.cek).length}/${n} dibahas</span>`}</div>${nav}
       ${review ? '' : `<button class="btn ${ujian ? 'btn-red' : 'btn-primary'} btn-block" data-act="selesaiKuis">${ic('flag')} ${ujian ? 'Selesai & Kumpulkan' : 'Selesai Latihan'}</button>`}</div></div>`;
-  return `<div class="${tgCls('soal')}">${top}<div class="qwrap"><div class="col gap3">${soalHTML(q, { pilih: Q.jawab[q.id], tampilKunci: sudah, terjemah: terj, nomor: noSoal(Q.soal, Q.idx, pn), navBantu: true, noLapor: !!Q.coba })}</div>${side}</div>
+  return `<div class="${tgCls('soal')}">${top}<div class="qwrap"><div class="col gap3">${soalHTML(q, { pilih: Q.jawab[q.id], tampilKunci: sudah, terjemah: terj, nomor: noSoal(Q.soal, Q.idx, pn), asal: !pn, navBantu: true, noLapor: !!Q.coba })}</div>${side}</div>
     <div class="qbar"><button class="btn btn-light" data-act="qNav" data-d="-1" ${Q.idx === 0 ? 'disabled' : ''}>${ic('arrow_back')}<span class="only-d">Sebelumnya</span></button>
       <button class="btn btn-light only-m" data-act="daftarSoal">${ic('grid_view')} Daftar Soal</button>
       ${Q.idx < n - 1 ? `<button class="btn btn-primary" data-act="qNav" data-d="1"><span>Berikutnya</span>${ic('arrow_forward')}</button>` : review ? `<button class="btn btn-primary" data-act="${Q.coba ? 'cobaKeHasil' : 'back'}">Selesai ${ic('check')}</button>` : `<button class="btn ${ujian ? 'btn-red' : 'btn-primary'}" data-act="selesaiKuis">Selesai ${ic('flag')}</button>`}</div></div>`;
