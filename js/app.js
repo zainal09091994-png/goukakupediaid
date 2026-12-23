@@ -2608,7 +2608,9 @@ function hitungLokal(Q) {
   return { skor, total: Q.soal.length, per_kamoku: per, jawaban: jaw, pembahasan_boleh: true };
 }
 function tambahHasilLokal(Q, r) {
-  const B = S.boot; if (!B || B.profil.pratinjau) return;
+  const B = S.boot; if (!B) return;
+  /* Mode pratinjau admin: hasil hanya diingat di halaman ini (untuk nilai akhir 午前 + 午後), tidak disimpan */
+  if (B.profil.pratinjau) { (S.hasilPratinjau = S.hasilPratinjau || []).push({ paket_soal_id: Q.paket_id || Q.tag, skor: r.skor, total: r.total, per_kamoku: r.per_kamoku }); return; }
   B.hasil.push({ id: 'L' + Date.now(), jenis: Q.jenis === '模擬試験' ? '模擬試験' : 'latihan', paket_soal_id: Q.paket_id || Q.tag, selesai: new Date().toISOString(), skor: r.skor, total: r.total, per_kamoku: r.per_kamoku });
   const p = B.paket_soal.find(x => x.id === Q.paket_id); if (p) { const v = pct(r.skor, r.total); p.dikerjakan = true; p.terbaik = Math.max(p.terbaik || 0, v); }
   const jaw = r.jawaban || {}; const sal = new Set(B.salah); Object.keys(jaw).forEach(k => { if (String(jaw[k][0]) === String(jaw[k][1])) sal.delete(k); else sal.add(k); }); B.salah = [...sal];
@@ -2739,7 +2741,7 @@ R['m/hasil'] = () => {
 };
 function hasilSesiMember(H) {
   const B = S.boot, lain = H.sesi === '午前' ? '午後' : '午前', g = garisNilai();
-  const mitraH = (B.hasil || []).filter(h => h.paket_soal_id === H.paket_id && sesiDariPer(h.per_kamoku) === lain).pop();
+  const mitraH = (B.hasil || []).concat(B.profil.pratinjau ? S.hasilPratinjau || [] : []).filter(h => h.paket_soal_id === H.paket_id && sesiDariPer(h.per_kamoku) === lain).pop();
   const p = (B.paket_soal || []).find(x => x.id === H.paket_id) || {}, js = p.jumlah_sesi || {};
   const salahIds = Object.keys(H.jawaban || {}).filter(k => String(H.jawaban[k][0]) !== String(H.jawaban[k][1]));
   const boleh = H.pembahasan_boleh !== false;
