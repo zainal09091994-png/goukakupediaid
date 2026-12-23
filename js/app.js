@@ -2390,18 +2390,20 @@ AFTER['m/soal'] = () => { const s = $('#selKam'); if (s) s.addEventListener('cha
 /* ---------- BANK SOAL DAN TRIK JITU (halaman Soal) ---------- */
 const SESI_MENIT = { '午前': 105, '午後': 115 };
 R['m/soal'] = () => {
-  const B = S.boot; S.ui.title = 'BANK SOAL DAN TRIK JITU';
+  const B = S.boot; S.ui.title = innerWidth < 1024 ? 'Bank Soal' : 'Bank Soal dan Trik Jitu';
   const grp = [['過去問', '過去問 · Ujian Resmi', 'history_edu', '第33〜38回 + pembahasan lengkap'], ['練習', '練習 · Latihan', 'psychology', 'Latihan buatan Goukaku Pedia ID'], ['模擬試験', '模擬試験 · Simulasi', 'timer', 'Bertimer seperti hari ujian']];
   const kams = urutKamoku(B.kamoku).concat(['総合問題']).filter((k, i, a) => a.indexOf(k) === i), aktif = LS.get('gp_quiz');
-  return `<div class="${tgCls('soal')}"><div class="tabs"><button class="tab on">${ic('quiz')} BANK SOAL DAN TRIK JITU</button><button class="tab" data-go="m/riwayat">${ic('analytics')} Riwayat Nilai</button></div>
+  const nTd = tdList('soal').length;
+  const ulang = (act, ikon, angka, judul, ket, kls, mati) => `<button class="card bs-ulang ${kls}" data-act="${act}" ${mati ? 'disabled' : ''}>${ic(ikon)}<b>${angka}</b><span>${judul}</span><small>${ket}</small></button>`;
+  return `<div class="bs ${tgCls('soal')}"><div class="bs-atas"><div class="tabs"><button class="tab on">${ic('quiz')} Latihan</button><button class="tab" data-go="m/riwayat">${ic('analytics')} Riwayat Nilai</button></div>
+      ${togBar('soal').replace(/ (ON|OFF)</g, '<')}</div>
     ${aktif && !aktif.selesai ? `<div class="card row" style="border-left:4px solid var(--c-amber)">${ic('pending_actions')}<div class="f1"><b class="small">Lanjutkan: ${furi(aktif.label)}</b><div class="tiny muted">${Object.keys(aktif.jawab).length}/${aktif.soal.length} dijawab${aktif.mode === 'ujian' ? ' · timer tetap berjalan' : ''}</div></div><button class="btn btn-primary btn-sm" data-act="lanjutKuis">Lanjut</button></div>` : ''}
-    ${togBar('soal')}
-    <div class="card col gap3"><div class="row-b wrap"><b>Latihan cepat</b><span class="tiny muted">Pembahasan langsung setelah menjawab</span></div>
-      <select class="inp" id="selKam" style="border-radius:999px" aria-label="Pilih 科目"><option value="">Acak dari semua 科目</option>${kams.map(k => `<option value="${esc(k)}" ${S.ui.soalKam === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
-      <div class="col gap2" id="jmlBox">${jmlBoxHTML(kams.indexOf(S.ui.soalKam) > -1 ? S.ui.soalKam : '')}</div>
-      <div class="row wrap gap2 jml-ulang"><button class="btn btn-light" data-act="ulangSalah" ${B.salah.length ? '' : 'disabled'}>${ic('replay')} Ulangi yang salah (${B.salah.length})</button>
-      <button class="btn btn-light" data-act="ulangTandai" ${tdList('soal').length ? '' : 'disabled'}>${ic('bookmark')} Ulangi yang ditandai (${tdList('soal').length})</button></div>
-      ${tdList('soal').length ? '' : `<span class="tiny muted">${ic('bookmark')} Tekan <b>Tandai</b> saat mengerjakan soal yang sulit, lalu ulangi di sini.</span>`}</div>
+    <div class="bs-grid"><div class="card col gap3 bs-cepat"><div class="row-b wrap"><b>Latihan cepat</b><span class="tiny muted">Pembahasan langsung setelah menjawab</span></div>
+      <select class="inp" id="selKam" aria-label="Pilih 科目"><option value="">Acak dari semua 科目</option>${kams.map(k => `<option value="${esc(k)}" ${S.ui.soalKam === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+      <div class="col gap3" id="jmlBox">${jmlBoxHTML(kams.indexOf(S.ui.soalKam) > -1 ? S.ui.soalKam : '')}</div></div>
+      <div class="bs-samping">${ulang('ulangSalah', 'replay', B.salah.length, 'Ulangi yang salah', 'Soal yang belum benar', 'salah', !B.salah.length)}
+      ${ulang('ulangTandai', 'bookmark', nTd, 'Ulangi yang ditandai', 'Soal yang kamu simpan', 'tandai', !nTd)}
+      ${nTd ? '' : `<span class="tiny muted bs-tip">${ic('bookmark')} Tekan <b>Tandai</b> saat mengerjakan soal yang sulit, lalu ulangi di sini.</span>`}</div></div>
     ${grp.map(g => { const l = B.paket_soal.filter(p => p.jenis === g[0]); return l.length ? `<section><div class="row-b mb2"><h3 class="row jp">${ic(g[2])} ${g[1]}</h3><span class="tiny muted">${l.length} paket · ${g[3]}</span></div>
       <div class="grid g3">${l.map(p => paketKartu(p, aktif)).join('')}</div></section>` : ''; }).join('')}
     ${trikSiapUnduh()}</div>`;
