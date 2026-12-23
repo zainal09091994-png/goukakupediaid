@@ -3345,6 +3345,8 @@ ACT.aksiMember = async el => {
     <form data-form="aktifkanMember" class="card col gap2 mt3" style="background:var(--c-s1);box-shadow:none"><input type="hidden" name="id" value="${esc(m.id)}"><b class="small">${ic('bolt')} Aktivasi manual (1 klik)</b>
       <div class="row wrap gap2"><input class="inp f1" name="ref" placeholder="Catatan / no. referensi transfer (opsional)"><input class="inp" style="max-width:150px" name="nominal" type="number" placeholder="Nominal"></div>
       <select class="inp" name="paket_id">${(A.paket || []).map(p => `<option value="${esc(p.id)}" ${p.id === m.paket_id ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select><button class="btn btn-ok" type="submit">Aktifkan</button></form>
+    <form data-form="ubahPaket" class="card col gap2 mt3" style="background:var(--c-s1);box-shadow:none"><input type="hidden" name="id" value="${esc(m.id)}"><b class="small">${ic('swap_horiz')} Ubah paket (tanpa kirim WA)</b><span class="tiny muted">Hitung mundur ujian dan tanggal berakhir ikut paket yang dipilih.</span>
+      <select class="inp" name="paket_id">${(A.paket || []).map(p => `<option value="${esc(p.id)}" ${p.id === m.paket_id ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select><button class="btn btn-primary" type="submit">Simpan paket</button></form>
     <div class="row wrap gap2 mt3"><button class="btn btn-light btn-sm" data-act="memAksi" data-a="reset_perangkat" data-id="${esc(m.id)}">${ic('devices')} Reset perangkat (${m.perangkat})</button>
       <button class="btn btn-light btn-sm" data-act="memBerakhir" data-id="${esc(m.id)}">${ic('event')} Ubah tgl berakhir</button>
       <a class="btn btn-light btn-sm" href="${waLink(m.no_wa, 'Halo ' + m.nama + ', saya admin Goukaku Pedia ID \uD83D\uDE4F')}" target="_blank" rel="noopener">${ic('chat')} WA</a>
@@ -3357,6 +3359,7 @@ ACT.aksiMember = async el => {
   } catch (e) { }
 };
 FORM.aktifkanMember = (f, d) => kunciTombol(f, async () => { try { await API.call('a.member.aksi', Object.assign(d, { aksi: 'aktifkan' })); toast('Member diaktifkan · WA akun aktif masuk antrean'); closeModal(); S.ad.__member = undefined; render(false); } catch (e) { toast(e.message, 'err'); } });
+FORM.ubahPaket = (f, d) => kunciTombol(f, async () => { try { await API.call('a.member.aksi', Object.assign(d, { aksi: 'ubah_paket' })); toast('Paket diubah'); closeModal(); S.ad.__member = undefined; render(false); } catch (e) { toast(e.message, 'err'); } });
 ACT.memAksi = async el => {
   const lbl = { reset_perangkat: 'Reset daftar perangkat member ini?', nonaktif: 'Nonaktifkan member ini? Sesi di semua perangkat akan keluar.' }[el.dataset.a];
   if (!await confirmBox(lbl, 'Ya', el.dataset.a === 'nonaktif')) return;
