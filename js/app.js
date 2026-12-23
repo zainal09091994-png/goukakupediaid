@@ -320,8 +320,7 @@ function rapikanWa(v) {
   const s = String(v || '').normalize('NFKC').replace(/[\s().\-\u2010-\u2015\u2212\u30fc\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '');
   const jp = s.match(/^\+?810?([5-9]0\d{8})$/);                 // +81 90…, 81 090…
   if (jp) return '+81' + jp[1];
-  if (/^0[56]0\d{8}$/.test(s)) return '+81' + s.slice(1);        // 050 / 060 Jepang
-  if (/^0[789]0\d{8}$/.test(s)) return s;                        // 070 / 080 / 090 Jepang
+  if (/^0[5-9]0\d{8}$/.test(s)) return '+81' + s.slice(1);      // selalu kirim +81 (server menambah 62 pada 070/080/090)
   const id = s.match(/^\+?620?(8\d{7,12})$/);
   if (id) return '+62' + id[1];
   return /^08\d{7,12}$/.test(s) ? s : '';
