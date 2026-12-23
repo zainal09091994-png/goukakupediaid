@@ -315,6 +315,17 @@ async function kunciTombol(form, fn) {
   if (b) { b.classList.add('loading'); b.disabled = true; }
   try { return await fn(); } finally { if (b && document.body.contains(b)) { b.classList.remove('loading'); b.disabled = false; } }
 }
+/* Rapikan nomor WA (Indonesia / Jepang): angka lebar penuh, tanda hubung, kurung, +81 0… ; '' = tidak valid */
+function rapikanWa(v) {
+  const s = String(v || '').normalize('NFKC').replace(/[\s().\-\u2010-\u2015\u2212\u30fc\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+  const jp = s.match(/^\+?810?([5-9]0\d{8})$/);                 // +81 90…, 81 090…
+  if (jp) return '+81' + jp[1];
+  if (/^0[56]0\d{8}$/.test(s)) return '+81' + s.slice(1);        // 050 / 060 Jepang
+  if (/^0[789]0\d{8}$/.test(s)) return s;                        // 070 / 080 / 090 Jepang
+  const id = s.match(/^\+?620?(8\d{7,12})$/);
+  if (id) return '+62' + id[1];
+  return /^08\d{7,12}$/.test(s) ? s : '';
+}
 function errField(form, name, msg) {
   $$('.ferr', form).forEach(x => x.remove()); $$('.inp.err', form).forEach(x => x.classList.remove('err'));
   if (!name) return;
@@ -750,8 +761,9 @@ R.coba = () => {
 function simpanCoba() { const c = S.coba; if (c && c.lead_id) LS.set('gp_coba', { lead_id: c.lead_id, nama: c.nama, paket: c.paket, jumlah: c.jumlah, menit: c.menit, pdf: c.pdf, nilai: c.nilai || {} }); }
 FORM.coba = (f, d) => kunciTombol(f, async () => {
   if (!d.nama || d.nama.trim().length < 2) return errField(f, 'nama', 'Nama wajib diisi');
-  if (!/^((\+?62|0)8\d{7,12}|(\+?81|0)[789]0\d{8})$/.test(String(d.no_wa).replace(/[\s-]/g, ''))) return errField(f, 'no_wa', 'Nomor WA tidak valid. Contoh: 08123456789 (Indonesia) atau 09012345678 (Jepang)');
+  const wa = rapikanWa(d.no_wa); if (!wa) return errField(f, 'no_wa', 'Nomor WA tidak valid. Contoh: 08123456789 (Indonesia) atau 09012345678 (Jepang)');
   if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) return errField(f, 'email', 'Format email tidak valid');
+  d.no_wa = wa;
   errField(f);
   try {
     const r = await API.call('p.coba.mulai', Object.assign({}, d, { ringkas: true }));
@@ -971,9 +983,10 @@ FORM.daftar = (f, d) => kunciTombol(f, async () => {
   if (!d.paket_id) return toast('Pilih paket dulu', 'warn');
   if (!d.nama || d.nama.trim().length < 2) return errField(f, 'nama', 'Nama wajib diisi');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email || '')) return errField(f, 'email', 'Format email tidak valid');
-  if (!/^((\+?62|0)8\d{7,12}|(\+?81|0)[789]0\d{8})$/.test(String(d.no_wa).replace(/[\s-]/g, ''))) return errField(f, 'no_wa', 'Nomor WA tidak valid. Contoh: 08123456789 (Indonesia) atau 09012345678 (Jepang)');
+  const wa = rapikanWa(d.no_wa); if (!wa) return errField(f, 'no_wa', 'Nomor WA tidak valid. Contoh: 08123456789 (Indonesia) atau 09012345678 (Jepang)');
   if (String(d.sandi || '').length < 8) return errField(f, 'sandi', 'Sandi minimal 8 karakter');
   if (!d.setuju) return toast('Centang persetujuan Syarat & Ketentuan dulu ya', 'warn');
+  d.no_wa = wa;
   errField(f);
   try { const r = await API.call('p.daftar', d); S.daftarOk = r; LS.set('gp_daftar', r); render(true); }
   catch (e) { if (e.code === 'EMAIL_ADA') { toast(e.message, 'warn'); go('masuk'); } else toast(e.message, 'err'); }
