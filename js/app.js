@@ -538,6 +538,7 @@ R.akun = p => {
     ${tab === 'masuk' && pernah ? '<div class="akun-info">Selamat datang kembali! Emailmu sudah kami isikan, tinggal masukkan sandi.</div>' : ''}</div>`;
   return isi.replace('<div class="auth">', `<div class="auth akun">${bar}`);
 };
+AFTER.akun = () => AFTER.masuk();   // tombol Google juga dipasang di tab Masuk pada #akun
 ACT.akunTab = el => { S.ui.akunTab = el.dataset.v; render(false); };
 function keunggulanHTML(P) {
   const nSoal = num(P && P.stat && P.stat.soal), soalTxt = nSoal >= 100 ? (Math.floor(nSoal / 100) * 100).toLocaleString('id-ID') + '+' : '1.600+';
