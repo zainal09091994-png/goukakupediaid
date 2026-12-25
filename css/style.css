@@ -1077,3 +1077,28 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
   .app-m .side .ucard{padding:6px 10px}
   .app-m .side .col.gap2{gap:2px}
 }
+/* Materi Terjemahan: cara membaca, judul bagian, gambar 単元, daftar 科目 */
+.mat-tips{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;padding:12px 16px;border-radius:14px;background:#FFF6DE;border:1px solid #F3D27A;color:#0A1A66;font-size:13.5px}
+.mat-tips button{margin-left:auto;border:0;background:none;color:#8A6A10;font-weight:700;cursor:pointer;min-height:44px}
+.mat-bagian{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-radius:18px;color:#fff;background:linear-gradient(100deg,#010A87,#0351E2)}
+.mat-bagian small{display:block;font-weight:800;font-size:11.5px;letter-spacing:.12em;color:#FFD27A}
+.mat-grup .mat-bagian h3{margin:0;color:#fff;font-size:22px;line-height:1.9}
+.mat-bagian rt{color:#DCE3FF}
+.mat-bagian p{margin:0;font-size:13.5px;opacity:.85}
+.mat-bagian>span{background:rgba(255,255,255,.15);border-radius:99px;padding:6px 16px;font-weight:700;font-size:13px}
+.mat-arti{font-size:13px;font-weight:500;color:var(--c-muted)}
+.bl-buku.art .cov{position:relative;width:96px;height:86px;overflow:hidden;background:#E8F0FF;box-shadow:none;justify-content:flex-start}
+.bl-buku.art .cov svg{display:block;width:100%;height:100%}
+.bl-buku.art .cov b{position:absolute;left:5px;top:5px;font-size:9.5px;line-height:1;padding:4px 5px;white-space:nowrap;border-radius:99px;background:#010A87;color:#fff}
+.bl-buku.art.done .cov b{background:#15803D}
+.bl-buku .kam{border-top:1px solid var(--c-line);margin-top:6px}
+.bl-buku .kam button{border:0;background:none;padding:0;min-height:44px;width:100%;text-align:left;font-weight:700;font-size:12.5px;color:var(--c-head);cursor:pointer}
+.bl-buku .kam button::after{content:' ▾'}
+.bl-buku .kam.buka button::after{content:' ▴'}
+.bl-buku .kam ul{display:none;list-style:none;margin:0;padding:0}
+.bl-buku .kam.buka ul{display:block}
+.bl-buku .kam li{background:var(--c-s1);border-radius:10px;padding:6px 10px;margin-top:6px}
+.bl-buku .kam li.on{box-shadow:inset 0 0 0 2px var(--c-primary)}
+.bl-buku .kam li b{display:block;font-size:13px}
+.bl-buku .kam li span{font-size:12px;color:var(--c-muted)}
+@media(min-width:1024px){.bl-buku.art .cov{width:150px;height:135px}.bl-buku.art .cov b{font-size:11.5px;left:7px;top:7px;padding:5px 8px}}
