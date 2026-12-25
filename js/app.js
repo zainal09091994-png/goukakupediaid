@@ -1878,13 +1878,28 @@ function dekKosaHTML(kam) {
   const pen = B.kosakata.filter(k => k.penting && (!kam || cocokKosa({ kam })(k)));
   if (pen.length) kartu.push(dek({ ic: '⭐', w: 'y', lbl: '★ Kata prioritas', jdl: kam ? kanaHeadRaw(kam) : '｜大事《だいじ》な｜言葉《ことば》', sub: kam ? 'Kata paling penting di 科目 ini' : 'Kata paling penting dari semua 単元 (Unit)' }, pen, `data-pen="1" data-kam="${esc(kam)}"`));
   const per = {}; B.kosakata.forEach(k => { const n = tgKosa(k); if (n && (!kam || cocokKosa({ kam })(k))) (per[n] = per[n] || []).push(k); });
-  Object.keys(per).sort((a, b) => a - b).forEach(n => kartu.push(dek({ ic: DEK_EMOJI[n] || '📘', w: DEK_WARNA[TANGEN[n][0]] || 'b', lbl: '単元' + n + ' (Unit ' + n + ')', jdl: TANGEN_KANA[n] || TANGEN[n][2], sub: TANGEN[n][3] }, per[n], `data-tg="${n}"`)));
+  let unit = '', r0 = '', s0 = '';
+  Object.keys(per).sort((a, b) => a - b).forEach(n => { const t = TANGEN[n];
+    if (t[0] !== r0) { if (r0) unit += '</div></div>'; unit += '<div class="mat-grup mb4">' + bagianHTML(t[0]); r0 = t[0]; s0 = ''; }
+    if (t[1] !== s0) { if (s0) unit += '</div>'; const st = SETSU[t[1]] || [t[1], '']; unit += `<div class="sec-title small jp mt2 mb2"><span>${furi(st[0])}</span><span class="mat-arti">${esc(st[1])}</span></div><div class="grid g2 mb2">`; s0 = t[1]; }
+    unit += dekUnit(+n, per[n]); });
+  if (unit) unit += '</div></div>';
   const perK = {}; B.kosakata.forEach(k => { if (!tgKosa(k) && k.kamoku && (!kam || k.kamoku === kam)) (perK[k.kamoku] = perK[k.kamoku] || []).push(k); });
   const soal = urutKamoku(Object.keys(perK).map(x => ({ kamoku: x }))).filter(x => perK[x]).map(x => { const d = DEK_KAMOKU[x] || ['📘', 'Dari soal ujian', 'n'];
     return dek({ ic: d[0], w: d[2], lbl: x === '人物' ? '👤 Tokoh penting' : 'Kosakata soal', jdl: x === '人物' ? '｜人物《じんぶつ》' : kanaHeadRaw(x), sub: d[1] }, perK[x], `data-ks="${esc(x)}"`); });
-  if (!kartu.length && !soal.length) return '';
-  return (kartu.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Pilih dek flash card</h3><span class="tiny muted">Per 単元 (Unit) buku</span></div><div class="grid g3 dek-grid">${kartu.join('')}</div>` : '')
+  if (!kartu.length && !soal.length && !unit) return '';
+  return tipsMateri() + (kartu.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Pilih dek flash card</h3><span class="tiny muted">Per 単元 (Unit) buku</span></div><div class="grid g2 dek-grid mb4">${kartu.join('')}</div>` : '')
+    + unit
     + (soal.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Kosakata dari soal ujian</h3><span class="tiny muted">Per 科目</span></div><div class="grid g3 dek-grid">${soal.join('')}</div>` : '');
+}
+function dekUnit(n, list) {
+  const stt = S.boot.kosakata_status, t = TANGEN[n], art = UNIT_ART[n];
+  const h = list.filter(k => stt[k.id] === 'hafal').length, b = list.filter(k => stt[k.id] === 'belum').length, p = pct(h, list.length);
+  const st = p >= 100 ? `<span class="chip ok">${ic('check')} Selesai</span>` : h || b ? `<span class="chip pale">${h} hafal · ${b} belum</span>` : '<span class="chip red">Mulai hafalkan</span>';
+  return `<div class="bl-buku dk ${art ? 'art' : ''} ${p >= 100 ? 'done' : ''}" data-act="modeHafalan" data-tg="${n}" role="button" tabindex="0" aria-label="単元${n} (Unit ${n}) · ${list.length} kata">
+      ${art ? `<div class="cov">${art}<b>単元${n} (Unit ${n})</b></div>` : `<div class="cov"><small>単元<br>Unit</small><b>${n}</b></div>`}
+      <div class="tx"><b class="jp">${furi(TANGEN_KANA[n] || t[2])}</b><span class="id">${esc(t[3])} · ${list.length} kata</span><div class="prog">${st}</div></div>
+      <div class="dek-ring" style="--p:${p}"><b>${p}%</b></div></div>`;
 }
 function kosaList(daftar) {
   const stt = S.boot.kosakata_status;
