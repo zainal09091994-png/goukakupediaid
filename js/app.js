@@ -577,7 +577,7 @@ function keunggulanHTML(P) {
       ['Analisa ○× untuk setiap pilihan jawaban', 'Terjemahan Indonesia sederhana, tanpa istilah sulit', 'Furigana & terjemahan bisa dinyalakan/dimatikan'], soalTxt + ' soal dibahas', demo1],
     ['02', 'TRIK JITU', 'Trik menjawab soal: 4 bagian di setiap soal', 'Cara berpikir yang bisa dipakai lagi untuk soal yang mirip, sampai hari ujian.',
       ['<b>Kata kunci</b>: istilah penting & artinya', '<b>Rumus cepat</b>: coret pilihan yang pasti salah', '<b>Jembatan ingatan</b>: kalimat pengingat yang mudah', '<b>Awas jebakan</b>: pola soal yang sering menipu'], '4 bagian di setiap soal', demo2],
-    ['03', 'Flash card', 'Hafal kosakata dengan flash card & contoh kalimat', 'Kosakata per 単元 dan per 科目, lengkap dengan furigana, arti, dan contoh kalimat dari soal ujian.',
+    ['03', 'Flash card', 'Hafal kosakata dengan flash card & contoh kalimat', 'Kosakata per 単元 (Unit) dan per 科目, lengkap dengan furigana, arti, dan contoh kalimat dari soal ujian.',
       ['Contoh kalimat + artinya di setiap kata', '★ Kata prioritas yang paling sering keluar', 'Kata yang belum hafal muncul lebih sering'], '3.000+ kosakata', demo3]];
   return `<div class="psec-h kg-h" style="margin-top:44px"><span class="kg-eyebrow">${ic('verified', 'fill')} KEUNGGULAN GOUKAKU PEDIA ID</span><h2>Belajar sampai <span style="color:var(--c-red)">paham</span>, bukan cuma hafal</h2><p>Tiga hal yang membuat belajarmu lebih cepat dan lebih yakin di hari ujian.</p></div>
     <div class="kg-list">${rows.map((r, i) => `<div class="kg-row ${i % 2 ? 'balik' : ''}">
@@ -869,7 +869,7 @@ function kgPromo(judul) {
   return `<div class="card kg-promo mt4"><span class="chip pale">${ic('workspace_premium')} KHUSUS MEMBER</span>
     <h3 class="mt2">${judul || 'Mau belajar lebih lengkap?'}</h3>
     <ul class="kg-list">
-      <li>${ic('style')}<span>Semua kosakata per 単元 buku, bukan hanya kata prioritas</span></li>
+      <li>${ic('style')}<span>Semua kosakata per 単元 (Unit) buku, bukan hanya kata prioritas</span></li>
       <li>${ic('bookmark')}<span>Tandai kata dan soal yang sulit, progres tersimpan di akun</span></li>
       <li>${ic('quiz')}<span>Bank soal 過去問 dengan pembahasan TRIK JITU</span></li>
       <li>${ic('picture_as_pdf')}<span>Materi terjemahan bahasa Indonesia yang mudah dimengerti</span></li></ul>
@@ -911,7 +911,7 @@ function kgKartuHTML() {
     return `<div class="wrapx kg-wrap"><div class="card center kg-done"><div class="kg-emoji" aria-hidden="true">🎉</div><h2>Satu putaran selesai!</h2>
       <p class="muted mt1">${h} hafal · ${ids.length - h} perlu diulang</p>
       <div class="row wrap gap2 mt4" style="justify-content:center"><button class="btn btn-primary" data-act="kgMulai" data-j="${F.j}">${ic('replay')} Lanjut 20 kartu lagi</button><button class="btn btn-light" data-act="kgKeluar">${ic('arrow_back')} Pilih dek</button></div></div>
-      ${kgPromo('Mau semua kosakata per 単元 dan bank soal lengkap?')}</div>`;
+      ${kgPromo('Mau semua kosakata per 単元 (Unit) dan bank soal lengkap?')}</div>`;
   }
   const k = F.deck[F.i], s = kgStt()[k.id];
   return `<div class="wrapx kg-wrap"><div style="max-width:620px;margin:0 auto;width:100%" class="col gap3 ${tgCls('kosa')}">
@@ -1130,7 +1130,7 @@ const MNAV_ROOT = { 'm/kartu': 'm/belajar', 'm/kuis': 'm/soal', 'm/hasil': 'm/so
 
 /* Sudah dibuka sebagai aplikasi terpasang (PWA)? Bila ya, tombol "Pasang aplikasi" disembunyikan */
 const appTerpasang = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
-const MNAV_GRUP = [['BELAJAR', ['m/beranda', 'm/belajar', 'm/soal', 'm/zoom']], ['AKUN', ['m/riwayat', 'm/profil']]];
+/* Sidebar laptop: isi halaman Belajar dipecah jadi menu sendiri (HP tetap memakai menu bawah) */
 const tglHariIni = () => { try { return new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Tokyo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
 function zoomSedangLive(B) { const now = Date.now(); return !!(B && B.zoom.find(z => { const t = toDate(z.mulai); return z.status !== 'selesai' && t && t.getTime() <= now && t.getTime() + num(z.durasi, 60) * 60000 > now; })); }
 const cariBox = () => `<div class="gcari" id="gcari"><label class="gcari-in">${ic('search')}<input id="gq" type="search" autocomplete="off" spellcheck="false" placeholder="Cari materi, kosakata, atau soal..." aria-label="Cari materi, kosakata, atau soal"><kbd class="only-d">/</kbd><button type="button" class="btn-ico sm only-m" data-act="cariTutup" aria-label="Tutup pencarian">${ic('close')}</button></label><div class="gcari-hasil" id="gcariHasil" role="listbox" aria-label="Hasil pencarian" hidden></div></div><button class="btn-ico only-m" data-act="cariBuka" aria-label="Cari">${ic('search')}</button>`;
@@ -1139,14 +1139,24 @@ function shellMember(route, body) {
   const aktif = MNAV_ROOT[route] || route, unread = B ? B.pengumuman.filter(p => !S.read[p.id]).length : 0;
   const jad = B && B.jadwal, judul = MNAV.find(x => x[0] === aktif);
   const fokus = route === 'm/kuis', live = zoomSedangLive(B);
-  const prog = B ? blProgres() : 0;
-  const nav = MNAV_GRUP.map(g => `<div class="grp">${g[0]}</div>` + g[1].map(r => { const n = MNAV.find(x => x[0] === r); return `<button class="${aktif === n[0] ? 'on' : ''}" data-go="${n[0]}" ${aktif === n[0] ? 'aria-current="page"' : ''}>${ic(n[1])}<span>${n[2]}</span>${n[0] === 'm/zoom' && live ? '<span class="cnt">Live</span>' : ''}</button>`; }).join('')).join('');
+  const tabBl = route === 'm/kartu' ? 'kosakata' : route === 'm/belajar' ? (S.ui.tabBelajar || 'alur') : '';
+  let blS = []; try { if (B) blS = blSemuaLangkah(blStruktur()); } catch (e) { console.error(e); }
+  const adaGambar = !!B && (B.materi || []).some(m => m.kelompok === 'ilustrasi');
+  const mi = (r, ico, label, on, ekstra = '', attr = '') => `<button class="${on ? 'on' : ''}" data-go="${r}" ${attr} ${on ? 'aria-current="page"' : ''}>${ic(ico)}<span>${label}</span>${ekstra}</button>`;
+  const mr = r => { const n = MNAV.find(x => x[0] === r); return mi(r, n[1], n[2], aktif === r, r === 'm/zoom' && live ? '<span class="cnt">Live</span>' : ''); };
+  const mb = (t, ico, label, ekstra = '') => mi('m/belajar', ico, label, tabBl === t, ekstra, `data-tab="${t}"`);
+  const grp = t => `<div class="grp">${t}</div>`;
+  const nav = mr('m/beranda')
+    + grp('BELAJAR') + mb('alur', 'route', 'Alur Belajar', blS.length ? `<span class="hit">${blS.filter(l => l.done).length}/${blS.length}</span>` : '') + mb('materi', 'menu_book', 'Materi Terjemahan') + (adaGambar ? mb('gambar', 'photo_library', 'Belajar Bergambar') : '')
+    + grp('LATIHAN') + mb('kosakata', 'style', 'Flash Card') + mr('m/soal')
+    + grp('KELAS') + mr('m/zoom')
+    + grp('AKUN') + mr('m/riwayat') + mr('m/profil');
   return `${B && B.profil.pratinjau ? `<div class="preview-bar">Mode pratinjau admin — data tidak disimpan. <a href="javascript:void(0)" data-go="a/ringkasan" style="color:#3d2c06;text-decoration:underline">Kembali ke dashboard</a></div>` : ''}
   <div class="app app-m">
   <aside class="side" aria-label="Navigasi utama"><div><div class="logo">${logoMark(46)}<div>GOUKAKU PEDIA ID<small>Teman Belajar Kamu</small></div></div>
     <nav>${nav}${appTerpasang() ? '' : `<button data-act="pasangApp">${ic('download')}<span>Pasang aplikasi di HP</span></button>`}</nav></div>
     <div class="col gap2"><div class="ucard"><div class="row"><div class="av">${avIsi(fotoSaya(), nama)}</div><div class="f1" style="min-width:0"><b class="trunc" style="display:block">${esc(nama || 'Member')}</b><small>Member${jad ? ' · Target 第' + esc(jad.ujian_ke) + '回' : ''}</small></div></div>
-      <div class="row-b mt2 tiny"><span>Progres Alur Belajar</span><b>${prog}%</b></div><div class="bar"><i style="width:${prog}%"></i></div></div>
+      </div>
     <button class="sbtn keluar" data-act="keluar">${ic('logout')}<span>Keluar</span></button></div></aside>
   <header class="topbar"><div class="topbar-in">
     ${route === 'm/beranda' ? `<div class="only-m">${logoMark(38)}</div><div class="f1 tb-tgl"><span class="only-d">${esc(tglHariIni())}</span><b class="only-d">Selamat belajar</b></div>`
@@ -1586,8 +1596,8 @@ function blHafal(list) { const st = S.boot.kosakata_status || {}; return list.le
 function blLangkahUnit(n) {
   const m = blMatUnit(n); if (!m) return [];
   const ok = alurOk(), ks = blKosaUnit(n), kam = blKamUtama(n, m), out = [];
-  out.push({ key: 'tg' + n + '-baca', n, tipe: 'baca', judul: `Baca materi 単元${n}`, sub: TANGEN[n][3], done: !!m.selesai, act: `data-act="bukaMateri" data-id="${esc(m.id)}"`, ico: 'menu_book', lbl: 'Materi' });
-  if (ks.length) { const h = blHafal(ks); out.push({ key: 'tg' + n + '-kosa', n, tipe: 'kosa', judul: `Flash card 単元${n} · ${ks.length} kata`, sub: 'Selesai bila 80% kata sudah hafal', done: h >= .8, info: h ? Math.round(h * 100) + '% hafal' : '', act: `data-act="modeHafalan" data-tg="${n}"`, ico: 'style', lbl: 'Flash card' }); }
+  out.push({ key: 'tg' + n + '-baca', n, tipe: 'baca', judul: `Baca materi 単元${n} (Unit ${n})`, sub: TANGEN[n][3], done: !!m.selesai, act: `data-act="bukaMateri" data-id="${esc(m.id)}"`, ico: 'menu_book', lbl: 'Materi' });
+  if (ks.length) { const h = blHafal(ks); out.push({ key: 'tg' + n + '-kosa', n, tipe: 'kosa', judul: `Flash card 単元${n} (Unit ${n}) · ${ks.length} kata`, sub: 'Selesai bila 80% kata sudah hafal', done: h >= .8, info: h ? Math.round(h * 100) + '% hafal' : '', act: `data-act="modeHafalan" data-tg="${n}"`, ico: 'style', lbl: 'Flash card' }); }
   out.push({ key: 'tg' + n + '-soal', n, tipe: 'soal', judul: `Latihan 20 soal ${kam}`, sub: 'Soal acak 科目 terkait, pembahasan langsung', done: !!ok['tg' + n + '-soal'], act: `data-act="alurLatih" data-k="${esc(kam)}" data-key="tg${n}-soal"`, ico: 'quiz', lbl: 'Soal' });
   return out;
 }
@@ -1648,7 +1658,7 @@ function blLencana(st) {
   const unitSelesai = [].concat(...st.tahap.map(t => t.units)).filter(u => u.langkah.length && u.langkah.every(l => l.done)), sk = streak();
   const tahapOk = i => st.tahap[i].units.length && st.tahap[i].langkah.every(l => l.done);
   const kk = st.akhir.filter(l => l.lbl === '過去問'), siap = kk.length && kk.every(l => l.done);
-  const L = [[unitSelesai.length ? '単' + unitSelesai[0].n : '単', unitSelesai.length ? `単元${unitSelesai[0].n} selesai` : '単元 pertama selesai', unitSelesai.length > 0],
+  const L = [[unitSelesai.length ? '単' + unitSelesai[0].n : '単', unitSelesai.length ? `単元${unitSelesai[0].n} (Unit ${unitSelesai[0].n}) selesai` : '単元 (Unit) pertama selesai', unitSelesai.length > 0],
     [ic('local_fire_department'), 'Streak 7 hari', sk >= 7], ['人社', 'Tahap 1 selesai', tahapOk(0)], ['心体', 'Tahap 2 selesai', tahapOk(1)], ['合格', 'Siap ujian', siap]];
   return `<div class="card"><h3 class="mb3">Lencana</h3><div class="bl-lencana">${L.map(x => `<div class="lc ${x[2] ? 'dapat' : ''}"><span class="lc-ic">${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div></div>`;
 }
@@ -1661,13 +1671,13 @@ function blReguler(st) {
     let isi = '';
     if (buka && t.units.length) {
       let no = 0; isi = '<div class="bl-tl">';
-      t.units.forEach(u => { isi += `<div class="bl-unit jp">単元${u.n} ${esc(TANGEN[u.n][2])}</div>` + u.langkah.map(l => blStep(l, ++no, nxt && nxt.key, tg.map)).join(''); });
-      if (t.kurang) isi += `<div class="bl-lagi">＋ ${t.kurang} 単元 lagi di tahap ini segera hadir (materi sedang disiapkan)</div>`;
+      t.units.forEach(u => { isi += `<div class="bl-unit jp">単元${u.n} (Unit ${u.n}) ${esc(TANGEN[u.n][2])}</div>` + u.langkah.map(l => blStep(l, ++no, nxt && nxt.key, tg.map)).join(''); });
+      if (t.kurang) isi += `<div class="bl-lagi">＋ ${t.kurang} 単元 (Unit) lagi di tahap ini segera hadir (materi sedang disiapkan)</div>`;
       const c = t.langkah[t.langkah.length - 1]; if (c && c.tipe === 'cek') isi += blStep(c, 0, nxt && nxt.key, tg.map);
       isi += '</div>';
     }
-    return `<div class="bl-tahap ${buka && t.units.length ? 'buka' : ''}"><div class="th-kepala" ${t.units.length ? `data-act="blTahap" data-i="${i}" role="button" tabindex="0"` : ''}><span class="th-no">${t.no}</span><div class="tx"><b>Tahap ${t.no} · <span class="jp">${esc(t.ryo)}</span></b><span class="small muted">${esc(t.id)} · 単元${t.dari}–${t.sampai}</span></div>${status}
-      <div class="th-prog"><div class="bar"><i style="width:${pct(dn, t.langkah.length)}%"></i></div><span class="tiny muted">${t.langkah.length ? `${dn} / ${t.langkah.length} langkah` : `${t.semua.length} 単元 · belum tersedia`}</span></div></div>${isi}</div>`;
+    return `<div class="bl-tahap ${buka && t.units.length ? 'buka' : ''}"><div class="th-kepala" ${t.units.length ? `data-act="blTahap" data-i="${i}" role="button" tabindex="0"` : ''}><span class="th-no">${t.no}</span><div class="tx"><b>Tahap ${t.no} · <span class="jp">${esc(t.ryo)}</span></b><span class="small muted">${esc(t.id)} · 単元${t.dari}–${t.sampai} (Unit ${t.dari}–${t.sampai})</span></div>${status}
+      <div class="th-prog"><div class="bar"><i style="width:${pct(dn, t.langkah.length)}%"></i></div><span class="tiny muted">${t.langkah.length ? `${dn} / ${t.langkah.length} langkah` : `${t.semua.length} 単元 (Unit) · belum tersedia`}</span></div></div>${isi}</div>`;
   }).join('');
   const ak = st.akhir, akDn = ak.filter(l => l.done).length, bukaAk = S.ui.blTh4 || aktif < 0;
   const akhirHTML = `<div class="bl-tahap akhir ${bukaAk ? 'buka' : ''}"><div class="th-kepala" data-act="blTahap" data-i="4" role="button" tabindex="0"><span class="th-no">5</span><div class="tx"><b>Tahap 5 · Persiapan akhir</b><span class="small muted">過去問 per sesi, 模擬試験, ulangi yang salah</span></div><span class="chip amber">3 bulan terakhir</span>
@@ -1698,9 +1708,9 @@ function blKilat(st) {
   let infoLemah = '';
   if (lemah) {
     const ki = KAMOKU_RESMI.indexOf(lemah) + 1, un = []; for (let n = 1; n < TANGEN.length && un.length < 3; n++) if (TANGEN[n][4].includes(ki) && blMatUnit(n)) un.push(n);
-    infoLemah = `<div class="bl-info">${ic('target')}<div><b>科目 terlemah kamu: <span class="jp">${esc(lemah)}</span> (${pct(per[lemah].b, per[lemah].t)}%).</b> ${un.length ? `Baca dulu materinya: ${un.map(n => `<a href="javascript:void(0)" data-act="bukaMateri" data-id="${esc(blMatUnit(n).id)}">単元${n}</a>`).join(', ')}, lalu ` : ''}<a href="javascript:void(0)" data-act="latihKam" data-k="${esc(lemah)}">latihan 20 soal ${esc(lemah)}</a>.</div></div>`;
+    infoLemah = `<div class="bl-info">${ic('target')}<div><b>科目 terlemah kamu: <span class="jp">${esc(lemah)}</span> (${pct(per[lemah].b, per[lemah].t)}%).</b> ${un.length ? `Baca dulu materinya: ${un.map(n => `<a href="javascript:void(0)" data-act="bukaMateri" data-id="${esc(blMatUnit(n).id)}">単元${n} (Unit ${n})</a>`).join(', ')}, lalu ` : ''}<a href="javascript:void(0)" data-act="latihKam" data-k="${esc(lemah)}">latihan 20 soal ${esc(lemah)}</a>.</div></div>`;
   }
-  return `<div class="bl-kilat"><div><span class="chip" style="background:rgba(255,255,255,.18);color:#fff">Jalur kilat${u.j ? ' · ' + esc(u.j.nama) : ''}</span><h2>${hari} hari menuju ujian</h2><p>Fokus ke soal ujian asli dan TRIK JITU. Materi 単元 dibaca untuk 科目 yang masih lemah.</p></div><div class="kilat-n"><b>${nMg}</b><span>minggu</span></div></div>
+  return `<div class="bl-kilat"><div><span class="chip" style="background:rgba(255,255,255,.18);color:#fff">Jalur kilat${u.j ? ' · ' + esc(u.j.nama) : ''}</span><h2>${hari} hari menuju ujian</h2><p>Fokus ke soal ujian asli dan TRIK JITU. Materi 単元 (Unit) dibaca untuk 科目 yang masih lemah.</p></div><div class="kilat-n"><b>${nMg}</b><span>minggu</span></div></div>
     <div class="bl-pita"><div class="pita-l"><span class="tiny" style="opacity:.85">Minggu 1 · ${blRentang(now.dari, now.dari + 6 * 86400000)}</span><b>${now.item.filter(x => !x.bebas).length} tugas · ${now.item.filter(x => x.done).length} selesai</b><div class="bar terang"><i style="width:${pct(now.item.filter(x => x.done).length, now.item.filter(x => !x.bebas).length)}%"></i></div></div>
       ${nx ? `<button class="btn btn-white" ${nx.act}>${ic('play_arrow')} Langkah berikutnya</button>` : ''}</div>
     ${infoLemah}
@@ -1730,10 +1740,10 @@ function blAtas(tab, st) {
   let nxt = semua.find(l => !l.done && !(l.tipe === 'cek' && !l.buka));
   if (blJalur() === 'kilat') { const x = blMingguKilat().mg[0].item.find(i => !i.done && i.act); nxt = x ? { judul: x.t, act: x.act, ico: 'bolt' } : nxt; }
   const terj = (B.materi || []).filter(m => m.kelompok === 'terjemahan').length, ilu = (B.materi || []).filter(m => m.kelompok === 'ilustrasi').length;
-  const tabs = [['alur', 'route', 'Alur Belajar', 'Langkah demi langkah', `${dn}/${semua.length}`, 'k1'], ['materi', 'menu_book', 'Materi Terjemahan', 'Bahasa bayi, mudah dimengerti', terj, 'k2'], ['gambar', 'photo_library', 'Belajar Bergambar', 'Ilustrasi dan diagram', ilu, 'k3'], ['kosakata', 'style', 'Flash Card', 'Kosakata per 単元', (B.kosakata || []).length, 'k4']];
-  return `<section class="bl-hero"><div style="position:relative;z-index:1"><h1>Belajar hari ini</h1><p>Sedikit demi sedikit, tapi setiap hari. Kamu pasti bisa!</p>
-      ${nxt ? `<div class="bl-lanjut"><div class="no">${nxt.n ? `<small>単元</small>${nxt.n}` : ic(nxt.ico)}</div><div class="tx"><span class="tiny" style="opacity:.85">Langkah berikutnya</span><b class="jp">${furi(nxt.judul)}</b></div><button class="btn btn-white" ${nxt.act}>${ic('play_arrow')} Lanjut</button></div>` : ''}</div>
-    <div class="bl-stat3"><div class="s3"><b>${dn}<small>/${semua.length}</small></b><span>Langkah alur</span></div><div class="s3"><b>${unitOk}<small>/63</small></b><span>単元 selesai</span></div><div class="s3"><b>${kh}<small>/${(B.kosakata || []).length}</small></b><span>Kata hafal</span></div></div></section>
+  const tabs = [['alur', 'route', 'Alur Belajar', 'Langkah demi langkah', `${dn}/${semua.length}`, 'k1'], ['materi', 'menu_book', 'Materi Terjemahan', 'Bahasa bayi, mudah dimengerti', terj, 'k2'], ['gambar', 'photo_library', 'Belajar Bergambar', 'Ilustrasi dan diagram', ilu, 'k3'], ['kosakata', 'style', 'Flash Card', 'Kosakata per 単元 (Unit)', (B.kosakata || []).length, 'k4']];
+  return `<section class="bl-hero${tab !== 'alur' ? ' bukan-alur' : ''}"><div style="position:relative;z-index:1"><h1>Belajar hari ini</h1><p>Sedikit demi sedikit, tapi setiap hari. Kamu pasti bisa!</p>
+      ${nxt ? `<div class="bl-lanjut"><div class="no">${nxt.n ? `<small>単元<br>Unit</small>${nxt.n}` : ic(nxt.ico)}</div><div class="tx"><span class="tiny" style="opacity:.85">Langkah berikutnya</span><b class="jp">${furi(nxt.judul)}</b></div><button class="btn btn-white" ${nxt.act}>${ic('play_arrow')} Lanjut</button></div>` : ''}</div>
+    <div class="bl-stat3"><div class="s3"><b>${dn}<small>/${semua.length}</small></b><span>Langkah alur</span></div><div class="s3"><b>${unitOk}<small>/63</small></b><span>単元 (Unit) selesai</span></div><div class="s3"><b>${kh}<small>/${(B.kosakata || []).length}</small></b><span>Kata hafal</span></div></div></section>
     <nav class="bl-tabs" role="tablist">${tabs.map(t => `<button class="bl-tab ${tab === t[0] ? 'on' : ''}" role="tab" aria-selected="${tab === t[0]}" data-go="m/belajar" data-tab="${t[0]}"><span class="ic ${t[5]}">${ic(t[1])}</span><span><b>${t[2]}</b><span class="sub">${t[3]}</span></span><span class="n">${t[4]}</span></button>`).join('')}</nav>`;
 }
 function blAlurHTML(st) {
@@ -1743,7 +1753,8 @@ function blAlurHTML(st) {
   return `<div class="col gap4">${sw}${isi}${blSensei()}</div>`;
 }
 R['m/belajar'] = p => {
-  const B = S.boot, tab = p.tab || S.ui.tabBelajar || 'alur'; S.ui.tabBelajar = tab; S.ui.title = 'Belajar';
+  const B = S.boot, tab = p.tab || S.ui.tabBelajar || 'alur'; S.ui.tabBelajar = tab;
+  S.ui.title = matchMedia('(min-width:1024px)').matches ? ({ materi: 'Materi Terjemahan', gambar: 'Belajar Bergambar', kosakata: 'Flash Card' }[tab] || 'Alur Belajar') : 'Belajar';
   const st = blStruktur(), head = blAtas(tab, st);
   if (tab === 'alur') return head + blAlurHTML(st);
   if (tab === 'materi' || tab === 'gambar') {
@@ -1775,20 +1786,20 @@ function matKartu(m) {
 function matKartuTangen(m, kamPilih) {
   const n = noTangen(m), t = TANGEN[n], ks = kamokuMateri(m);
   return `<div class="bl-buku ${m.selesai ? 'done' : ''}" data-act="bukaMateri" data-id="${esc(m.id)}" role="button" tabindex="0">
-      <div class="cov"><small>単元</small><b>${n}</b></div>
+      <div class="cov"><small>単元<br>Unit</small><b>${n}</b></div>
       <div class="tx"><b class="jp">${furi(m.judul)}</b><span class="id">${esc(t[3])} · ${m.tipe === 'gambar' ? m.jumlah_gambar + ' gambar' : m.tipe === 'teks' ? 'Teks' : 'PDF'}</span>
       <div class="tags">${ks.map(k => `<span class="chip ${k === kamPilih ? 'navy' : 'pale'} jp">${esc(k)}</span>`).join('')}</div>
       <div class="prog">${m.selesai ? `<span class="chip ok">${ic('check')} Selesai</span>` : `<span class="chip red">Baca sekarang</span>`}</div></div></div>`;
 }
 function matKartuKunci(n) {
   const t = TANGEN[n];
-  return `<div class="bl-buku lock"><div class="cov"><small>単元</small><b>${n}</b></div><div class="tx"><b class="jp">${esc(t[2])}</b><span class="id">${esc(t[3])}</span><div class="prog">${ic('lock_clock')} Segera hadir</div></div></div>`;
+  return `<div class="bl-buku lock"><div class="cov"><small>単元<br>Unit</small><b>${n}</b></div><div class="tx"><b class="jp">${esc(t[2])}</b><span class="id">${esc(t[3])}</span><div class="prog">${ic('lock_clock')} Segera hadir</div></div></div>`;
 }
 function matKartuGaleri(m, kamPilih) {
   const n = noTangen(m), t = TANGEN[n], ks = kamokuMateri(m);
   return `<div class="card hov tap col gap2" data-act="bukaMateri" data-id="${esc(m.id)}" role="button" tabindex="0" style="padding:12px">
       <div style="position:relative;aspect-ratio:16/10;border-radius:12px;background:${m.selesai ? '#DCFCE7' : 'var(--c-pale)'};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:${m.selesai ? '#15803D' : 'var(--c-primary)'}">
-        <span style="font-family:var(--f-head);font-size:13px;font-weight:700;opacity:.8">単元</span><span style="font-family:var(--f-head);font-size:40px;font-weight:800;line-height:1">${n}</span>${ic(m.selesai ? 'check_circle' : 'photo_library')}
+        <span style="font-family:var(--f-head);font-size:13px;font-weight:700;opacity:.8">単元 (Unit)</span><span style="font-family:var(--f-head);font-size:40px;font-weight:800;line-height:1">${n}</span>${ic(m.selesai ? 'check_circle' : 'photo_library')}
         <span class="chip ${m.selesai ? 'ok' : 'navy'}" style="position:absolute;top:8px;right:8px">${m.selesai ? 'Selesai' : (m.jumlah_gambar || 0) + ' gambar'}</span></div>
       <b class="jp" style="line-height:2">${furi(m.judul)}</b><span class="tiny muted" style="margin-top:-6px">${esc(t[3])}</span>
       <div class="row wrap" style="gap:4px">${ks.map(k => `<span class="chip ${k === kamPilih ? 'navy' : 'pale'} jp">${esc(k)}</span>`).join('')}</div></div>`;
@@ -1833,20 +1844,20 @@ function dekKosaHTML(kam) {
   kartu.push(sulit.length ? dek({ ic: '🔖', w: 'p', lbl: '🔖 Kata sulit', jdl: '｜難《むずか》しい｜言葉《ことば》', sub: 'Kata yang kamu tandai sendiri' }, sulit, `data-td="1" data-kam="${esc(kam)}"`)
     : `<div class="card dek dek-p dek-kosong"><div class="dek-ic" aria-hidden="true"><span>🔖</span></div><div class="dek-isi"><span class="dek-lbl">🔖 Kata sulit</span><b class="dek-jdl jp">${furi('｜難《むずか》しい｜言葉《ことば》')}</b><span class="dek-sub">Masih kosong. Saat belajar flash card, tekan <b>Tandai kata sulit</b> pada kata yang susah diingat.</span></div></div>`);
   const pen = B.kosakata.filter(k => k.penting && (!kam || cocokKosa({ kam })(k)));
-  if (pen.length) kartu.push(dek({ ic: '⭐', w: 'y', lbl: '★ Kata prioritas', jdl: kam ? kanaHeadRaw(kam) : '｜大事《だいじ》な｜言葉《ことば》', sub: kam ? 'Kata paling penting di 科目 ini' : 'Kata paling penting dari semua 単元' }, pen, `data-pen="1" data-kam="${esc(kam)}"`));
+  if (pen.length) kartu.push(dek({ ic: '⭐', w: 'y', lbl: '★ Kata prioritas', jdl: kam ? kanaHeadRaw(kam) : '｜大事《だいじ》な｜言葉《ことば》', sub: kam ? 'Kata paling penting di 科目 ini' : 'Kata paling penting dari semua 単元 (Unit)' }, pen, `data-pen="1" data-kam="${esc(kam)}"`));
   const per = {}; B.kosakata.forEach(k => { const n = tgKosa(k); if (n && (!kam || cocokKosa({ kam })(k))) (per[n] = per[n] || []).push(k); });
-  Object.keys(per).sort((a, b) => a - b).forEach(n => kartu.push(dek({ ic: DEK_EMOJI[n] || '📘', w: DEK_WARNA[TANGEN[n][0]] || 'b', lbl: '単元' + n, jdl: TANGEN_KANA[n] || TANGEN[n][2], sub: TANGEN[n][3] }, per[n], `data-tg="${n}"`)));
+  Object.keys(per).sort((a, b) => a - b).forEach(n => kartu.push(dek({ ic: DEK_EMOJI[n] || '📘', w: DEK_WARNA[TANGEN[n][0]] || 'b', lbl: '単元' + n + ' (Unit ' + n + ')', jdl: TANGEN_KANA[n] || TANGEN[n][2], sub: TANGEN[n][3] }, per[n], `data-tg="${n}"`)));
   const perK = {}; B.kosakata.forEach(k => { if (!tgKosa(k) && k.kamoku && (!kam || k.kamoku === kam)) (perK[k.kamoku] = perK[k.kamoku] || []).push(k); });
   const soal = urutKamoku(Object.keys(perK).map(x => ({ kamoku: x }))).filter(x => perK[x]).map(x => { const d = DEK_KAMOKU[x] || ['📘', 'Dari soal ujian', 'n'];
     return dek({ ic: d[0], w: d[2], lbl: x === '人物' ? '👤 Tokoh penting' : 'Kosakata soal', jdl: x === '人物' ? '｜人物《じんぶつ》' : kanaHeadRaw(x), sub: d[1] }, perK[x], `data-ks="${esc(x)}"`); });
   if (!kartu.length && !soal.length) return '';
-  return (kartu.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Pilih dek flash card</h3><span class="tiny muted">Per 単元 buku</span></div><div class="grid g3 dek-grid">${kartu.join('')}</div>` : '')
+  return (kartu.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Pilih dek flash card</h3><span class="tiny muted">Per 単元 (Unit) buku</span></div><div class="grid g3 dek-grid">${kartu.join('')}</div>` : '')
     + (soal.length ? `<div class="row-b mt3 mb2"><h3 class="sec-title">Kosakata dari soal ujian</h3><span class="tiny muted">Per 科目</span></div><div class="grid g3 dek-grid">${soal.join('')}</div>` : '');
 }
 function kosaList(daftar) {
   const stt = S.boot.kosakata_status;
   return daftar.map(k => { const s = stt[k.id]; return `<div class="card list-card"><div class="kbox" style="border-radius:50%;${s === 'hafal' ? 'background:#DCFCE7;color:#15803D' : s === 'belum' ? 'background:#FFDAD6;color:var(--c-bad)' : ''}">${ic(s === 'hafal' ? 'done' : s === 'belum' ? 'replay' : 'fiber_new')}</div>
-    <div class="f1"><div class="row wrap"><span class="jp" style="font-size:19px;font-weight:700;line-height:2">${furi(k.jp)}</span>${k.penting ? '<span class="chip red">★ Prioritas</span>' : ''}${tgKosa(k) ? `<span class="chip pale">単元${tgKosa(k)}</span>` : ''}</div><div class="small muted terj">${esc(k.arti)}</div>${k.cjp ? `<div class="tiny mt1 jp" style="line-height:2">${furi(k.cjp)}</div>` : ''}${k.cid ? `<div class="tiny muted terj">${esc(k.cid)}</div>` : ''}</div>
+    <div class="f1"><div class="row wrap"><span class="jp" style="font-size:19px;font-weight:700;line-height:2">${furi(k.jp)}</span>${k.penting ? '<span class="chip red">★ Prioritas</span>' : ''}${tgKosa(k) ? `<span class="chip pale">単元${tgKosa(k)} (Unit ${tgKosa(k)})</span>` : ''}</div><div class="small muted terj">${esc(k.arti)}</div>${k.cjp ? `<div class="tiny mt1 jp" style="line-height:2">${furi(k.cjp)}</div>` : ''}${k.cid ? `<div class="tiny muted terj">${esc(k.cid)}</div>` : ''}</div>
     <div class="col gap1" style="align-items:flex-end">${kosaTdIco(k.id)}<button class="btn-ico sm" data-act="lapor" data-tipe="kosakata" data-id="${esc(k.id)}" aria-label="Laporkan">${ic('flag')}</button></div></div>`; }).join('') || '<div class="card empty">Tidak ada kata yang cocok.</div>';
 }
 /* Daftar kata: tampil setelah memilih 科目 atau mengetik kata; isi kata dimuat bila belum ada di HP */
@@ -1882,7 +1893,7 @@ AFTER['m/belajar'] = () => {
 ACT.modeHafalan = async el => {
   const d = (el && el.dataset) || {}, B = S.boot, stt = B.kosakata_status, deck = [];
   const f = { tg: d.tg || '', pen: d.pen || '', ks: d.ks || '', td: d.td || '', kam: d.tg || d.ks ? '' : (d.kam !== undefined ? d.kam : S.ui.kamoku || '') };
-  const label = f.td ? '🔖 Kata sulit' + (f.kam ? ' · ' + f.kam : '') : f.tg ? `単元${f.tg} ${TANGEN[f.tg][2]}` : f.ks ? (f.ks === '人物' ? '👤 Tokoh Penting · 人物' : 'Kosakata Soal · ' + f.ks) : f.pen ? '★ Kata prioritas' + (f.kam ? ' · ' + f.kam : '') : (f.kam || 'Semua 科目');
+  const label = f.td ? '🔖 Kata sulit' + (f.kam ? ' · ' + f.kam : '') : f.tg ? `単元${f.tg} (Unit ${f.tg}) ${TANGEN[f.tg][2]}` : f.ks ? (f.ks === '人物' ? '👤 Tokoh Penting · 人物' : 'Kosakata Soal · ' + f.ks) : f.pen ? '★ Kata prioritas' + (f.kam ? ' · ' + f.kam : '') : (f.kam || 'Semua 科目');
   B.kosakata.filter(cocokKosa(f)).forEach(k => { const s = stt[k.id]; const n = s === 'belum' ? 3 : s === 'hafal' ? 1 : 2; for (let i = 0; i < n; i++) deck.push(k.id); if (k.penting && s !== 'hafal') deck.push(k.id); });
   for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   const uniq = []; deck.forEach(id => { if (uniq[uniq.length - 1] !== id) uniq.push(id); });
