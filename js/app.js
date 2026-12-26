@@ -1983,11 +1983,11 @@ R['m/kartu'] = () => {
   if (!F) { setTimeout(() => go('m/belajar', { tab: 'kosakata' }, { replace: true }), 0); return ''; }
   const k = B.kosakata.find(x => x.id === F.deck[F.i]) || B.kosakata[0], s = B.kosakata_status[k.id];
   const semua = B.kosakata.filter(cocokKosa(F.f || { kam: F.kam })), hafal = semua.filter(x => B.kosakata_status[x.id] === 'hafal').length;
-  return `<div style="max-width:620px;margin:0 auto;width:100%" class="col gap3 ${tgCls('kosa')}">${togBar('kosa')}
+  return `<div class="fc-hal col gap3 ${tgCls('kosa')}"><div class="fc-layar">${togBar('kosa')}
     <div class="row-b"><span class="chip pale jp">${esc(F.label || F.kam || 'Semua 科目')}</span><span class="small muted">${F.i + 1} dari ${F.deck.length} kartu · ${hafal}/${semua.length} hafal</span></div>
     <div class="bar"><i style="width:${pct(F.i + 1, F.deck.length)}%"></i></div>
     <div class="fc-wrap"><div class="fc ${F.flip ? 'flip' : ''}" id="fc" data-act="balik" role="button" aria-label="Balik kartu" tabindex="0">
-      <div class="face front"><div class="row-b"><div class="row">${k.penting ? '<span class="chip red">★ Sering keluar ujian</span>' : ''}<span class="chip ghost">${s === 'hafal' ? 'Hafal ✓' : s === 'belum' ? 'Belum ↺' : 'Baru'}</span></div><button class="btn-ico sm" data-act="lapor" data-tipe="kosakata" data-id="${esc(k.id)}" aria-label="Laporkan">${ic('flag')}</button></div>
+      <div class="face front"><div class="row-b"><div class="row">${k.penting ? '<span class="chip red">★ Sering keluar ujian</span>' : ''}<span class="chip ghost">${s === 'hafal' ? 'Hafal ✓' : s === 'belum' ? 'Belum ↺' : 'Baru'}</span></div></div>
         <div class="kanji">${furi(k.jp)}</div>
         ${k.cjp ? `<div style="background:var(--c-s1);border-radius:12px;padding:10px 12px"><div class="tiny bold" style="color:var(--c-primary-2)">${ic('menu_book')} CONTOH KALIMAT</div><div class="jp mt1" style="font-size:15px;line-height:2.1">${furi(k.cjp)}</div></div>` : ''}
         <div class="center tiny muted mt3">${ic('touch_app')} Sentuh kartu untuk lihat arti</div></div>
@@ -1997,12 +1997,20 @@ R['m/kartu'] = () => {
         ${k.cid ? `<div class="mt3 terj" style="background:var(--c-pale);border-radius:12px;padding:10px 12px"><div class="jp small" style="line-height:2">${furi(k.cjp)}</div><div class="small mt1">${esc(k.cid)}</div></div>` : ''}
         ${k.img ? `<img src="${esc(k.img)}" alt="" class="mt3" style="max-height:120px;object-fit:contain" loading="lazy">` : ''}
         <div class="center tiny muted" style="margin-top:auto">${ic('touch_app')} Sentuh untuk kembali</div></div>
-    </div></div>
-    ${kartuTdBtn(k.id)}
-    <div class="row gap2"><button class="btn btn-bad f1" style="min-height:56px" data-act="hafal" data-v="belum">${ic('thumb_down')} Belum Hafal</button><button class="btn btn-ok f1" style="min-height:56px" data-act="hafal" data-v="hafal">${ic('check_circle')} Sudah Hafal</button></div>
-    <div class="row-b"><button class="link" data-act="kartuNav" data-d="-1">${ic('chevron_left')} Sebelumnya</button><button class="link" data-act="kartuNav" data-d="1">Berikutnya ${ic('chevron_right')}</button></div>
+    </div><div class="fc-aksi">${kosaTdIco(k.id)}<button class="btn-ico sm" data-act="lapor" data-tipe="kosakata" data-id="${esc(k.id)}" aria-label="Laporkan">${ic('flag')}</button></div></div>
+    <div class="fc-tombol"><button class="fc-nav" data-act="kartuNav" data-d="-1" aria-label="Sebelumnya">${ic('chevron_left')}</button><button class="btn btn-bad f1" data-act="hafal" data-v="belum">${ic('thumb_down')} Belum Hafal</button><button class="btn btn-ok f1" data-act="hafal" data-v="hafal">${ic('check_circle')} Sudah Hafal</button><button class="fc-nav" data-act="kartuNav" data-d="1" aria-label="Berikutnya">${ic('chevron_right')}</button></div></div>
     <div class="row card" style="background:linear-gradient(90deg,var(--c-pale),var(--c-s2));box-shadow:none">${stamp('sm')}<p class="small f1">Target hari ini: <b>15 kata hafal</b>. Kamu pasti bisa lulus Kaigo Fukushishi!</p></div></div>`;
 };
+/* Flash card satu layar: tinggi area kartu + tombol mengikuti tinggi layar (HP & laptop) */
+function fcPas() {
+  const el = $('.fc-layar'); if (!el) return;
+  let atas = 0; for (let n = el; n; n = n.offsetParent) atas += n.offsetTop;
+  const nav = $('.bnav'), r = nav && nav.offsetParent !== undefined && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect() : null;
+  const bawah = r ? window.innerHeight - r.top + 8 : 14;
+  el.style.height = Math.max(380, window.innerHeight - atas - bawah) + 'px';
+}
+AFTER['m/kartu'] = fcPas;
+window.addEventListener('resize', () => fcPas());
 function kartuTdBtn(id) {
   const on = tdAda('kosa', id);
   return `<button class="btn btn-light btn-block kd-btn ${on ? 'td-on' : ''}" data-act="tandaiKata" data-id="${esc(id)}" aria-pressed="${on}">${ic('bookmark', on ? 'fill' : '')} <span>${on ? 'Tersimpan di Kata sulit · ketuk untuk hapus' : 'Tandai kata sulit'}</span></button>`;
