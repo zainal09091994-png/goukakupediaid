@@ -1130,3 +1130,21 @@ button.bl-u{cursor:pointer}button.bl-u:hover{border-color:#C9D5F2}
   .bl-u-st{display:grid;grid-template-columns:64px minmax(0,1fr) auto;column-gap:10px;row-gap:0;align-items:center;padding:10px}
   .bl-u-st .pic{grid-column:1;grid-row:1/span 2;aspect-ratio:1;align-self:center;border-radius:10px}.bl-u-st .num{top:3px;left:3px;width:22px;height:22px;font-size:11px}.bl-u-st b{grid-column:2;grid-row:1}.bl-u-st .ket{grid-column:2;grid-row:2}.bl-u-st .btn{grid-column:3;grid-row:1/span 2;align-self:center}.bl-u-st b{align-self:end}.bl-u-st .ket{align-self:start}
 }
+
+/* ---------- Flash card satu layar (27 Des 2026) ---------- */
+.fc-hal{max-width:820px;margin:0 auto;width:100%}
+.fc-layar{display:flex;flex-direction:column;gap:8px;min-height:0}
+.fc-layar>*{flex:none;margin-top:0;margin-bottom:0}
+.fc-layar .tg-bar{margin:0;justify-content:flex-end;gap:8px}
+.fc-layar .tg-bar .tg{min-height:34px;padding:5px 12px;font-size:12px}
+.fc-layar>.fc-wrap{flex:1 1 0;min-height:0;position:relative}
+.fc-layar .fc,.kg-wrap .fc-layar .fc{height:100%;min-height:0}
+.fc-layar .fc .face{padding:14px 16px}
+.fc-layar .fc .front>.row-b{min-height:34px;padding-right:84px}
+.fc-layar .fc .kanji{line-height:1.9}
+.fc-layar .fc .front .mt3{margin-top:8px}
+.fc-aksi{position:absolute;top:12px;right:12px;display:flex;gap:4px;z-index:3}
+.fc-tombol{display:flex;gap:8px;align-items:stretch}
+.fc-tombol .btn{min-height:52px;padding-left:8px;padding-right:8px;white-space:nowrap}
+.fc-nav{flex:none;width:46px;min-height:52px;border:0;border-radius:99px;background:var(--c-pale);color:var(--c-primary-2);display:flex;align-items:center;justify-content:center;cursor:pointer}
+@media (max-width:370px){.fc-tombol .btn{font-size:12px;gap:4px}.fc-nav{width:40px}}
