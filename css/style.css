@@ -1148,3 +1148,38 @@ button.bl-u{cursor:pointer}button.bl-u:hover{border-color:#C9D5F2}
 .fc-tombol .btn{min-height:52px;padding-left:8px;padding-right:8px;white-space:nowrap}
 .fc-nav{flex:none;width:46px;min-height:52px;border:0;border-radius:99px;background:var(--c-pale);color:var(--c-primary-2);display:flex;align-items:center;justify-content:center;cursor:pointer}
 @media (max-width:370px){.fc-tombol .btn{font-size:12px;gap:4px}.fc-nav{width:40px}}
+
+/* ---------- Kuis kosakata (27 Des 2026) ---------- */
+.fc-layar .kq-mulai{min-height:42px}
+.kq-layar{display:flex;flex-direction:column;gap:8px}
+.kq-layar>*{margin-top:0;margin-bottom:0}
+.kq-tanya{text-align:center;padding:12px}
+.kq-kata{font-size:30px;font-weight:700;line-height:1.9;color:var(--c-head)}
+.kq-opsi{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;text-align:left;border:2px solid var(--c-line);border-radius:16px;background:var(--c-surface);color:var(--c-head);font:600 14px/1.45 inherit;font-family:inherit;cursor:pointer}
+.kq-opsi i{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c-s2);font-style:normal;font-weight:700}
+.kq-opsi.benar{border-color:var(--c-ok);background:rgba(22,163,74,.12)}
+.kq-opsi.benar i{background:var(--c-ok);color:#fff}
+.kq-opsi.salah{border-color:var(--c-bad);background:rgba(220,38,38,.1)}
+.kq-opsi.salah i{background:var(--c-bad);color:#fff}
+.kq-opsi.redup{opacity:.6}
+.kq-info{background:var(--c-s1);border-radius:12px;padding:10px 14px;font-size:13px}
+.kq-info.ok b{color:var(--c-ok)}.kq-info.no b{color:var(--c-bad)}
+.kq-lanjut{position:sticky;z-index:5}
+.kq-nilai{font-size:64px;font-weight:800;line-height:1.2;color:var(--c-head)}
+.kq-nilai.ok{color:var(--c-ok)}
+.kq-salah{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px}
+.kq-salah .jp{font-size:19px;font-weight:700;line-height:1.9}
+.kq-salah .small{text-align:right}
+/* layar pendek (HP kecil & laptop): dirapatkan agar tetap satu layar */
+@media (max-height:700px){
+.fc-layar>.bar{display:none}
+.fc-layar .fc-tombol .btn,.fc-layar .fc-nav{min-height:44px}
+.fc-layar .kq-mulai{min-height:36px}
+.kq-layar{gap:6px}
+.kq-layar .bar{display:none}
+.kq-tanya{padding:6px}
+.kq-kata{font-size:25px;line-height:1.8}
+.kq-opsi{min-height:42px;padding:4px 12px;font-size:13px}
+.kq-opsi i{width:26px;height:26px}
+.kq-info{padding:6px 12px;font-size:12px}
+}
