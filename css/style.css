@@ -1118,7 +1118,8 @@ button.bl-u{cursor:pointer}button.bl-u:hover{border-color:#C9D5F2}
 .bl-u-chev{color:var(--c-primary);display:flex;flex-shrink:0}
 .bl-u-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
 .bl-u-st{display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:1px solid var(--c-line);border-radius:16px;padding:14px}
-.bl-u-st .num{width:32px;height:32px;border-radius:50%;background:var(--c-s2);color:var(--c-primary);font-weight:800;display:flex;align-items:center;justify-content:center}
+.bl-u-st .pic{position:relative;display:block;align-self:stretch;aspect-ratio:200/110;max-height:150px;border-radius:12px;overflow:hidden;background:#e8f0ff}.bl-u-st .pic svg{width:100%;height:100%;display:block}
+.bl-u-st .num{position:absolute;top:8px;left:8px;width:30px;height:30px;border-radius:50%;background:#fff;color:#041CA2;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(4,28,162,.25)}
 .bl-u-st b{color:var(--c-head)}.bl-u-st .ket{flex:1}.bl-u-st .btn{align-self:stretch;justify-content:center}
 .bl-u-st.now{border:2px solid #C2090A;background:rgba(194,9,10,.05)}.bl-u-st.now .num{background:#C2090A;color:#fff}
 .bl-u-st.done .num{background:#16A34A;color:#fff}
@@ -1126,6 +1127,6 @@ button.bl-u{cursor:pointer}button.bl-u:hover{border-color:#C9D5F2}
   .bl-u{gap:10px;padding:10px}.bl-u.buka{padding:10px}.bl-u .tx b{font-size:14.5px}.bl-u-art{width:46px;height:42px}
   .bl-u.buka .bl-u-art{width:66px;height:60px}.bl-u-tgt{display:none}.bl-u-chev{display:none}.bl-u-dots{gap:4px}.bl-u-dots i{width:9px;height:9px}
   .bl-u-steps{grid-template-columns:1fr;gap:8px}
-  .bl-u-st{display:grid;grid-template-columns:32px minmax(0,1fr) auto;column-gap:10px;row-gap:0;align-items:center;padding:10px}
-  .bl-u-st .num{grid-column:1;grid-row:1/span 2}.bl-u-st b{grid-column:2;grid-row:1}.bl-u-st .ket{grid-column:2;grid-row:2}.bl-u-st .btn{grid-column:3;grid-row:1/span 2}
+  .bl-u-st{display:grid;grid-template-columns:64px minmax(0,1fr) auto;column-gap:10px;row-gap:0;align-items:center;padding:10px}
+  .bl-u-st .pic{grid-column:1;grid-row:1/span 2;aspect-ratio:1;align-self:center;border-radius:10px}.bl-u-st .num{top:3px;left:3px;width:22px;height:22px;font-size:11px}.bl-u-st b{grid-column:2;grid-row:1}.bl-u-st .ket{grid-column:2;grid-row:2}.bl-u-st .btn{grid-column:3;grid-row:1/span 2;align-self:center}.bl-u-st b{align-self:end}.bl-u-st .ket{align-self:start}
 }
