@@ -1126,7 +1126,7 @@ ACT.pasangApp = async () => {
  * Kosakata + Flashcard), Zoom, Profil, pengumuman, sambutan, laporkan.
  * ========================================================================== */
 const MNAV = [['m/beranda', 'home', 'Beranda'], ['m/belajar', 'auto_stories', 'Belajar'], ['m/soal', 'assignment', 'Bank Soal'], ['m/zoom', 'videocam', 'Zoom'], ['m/riwayat', 'analytics', 'Riwayat'], ['m/profil', 'person', 'Profil']];
-const MNAV_ROOT = { 'm/kartu': 'm/belajar', 'm/kuis': 'm/soal', 'm/hasil': 'm/soal' };
+const MNAV_ROOT = { 'm/kartu': 'm/belajar', 'm/kuiskata': 'm/belajar', 'm/kuis': 'm/soal', 'm/hasil': 'm/soal' };
 
 /* Sudah dibuka sebagai aplikasi terpasang (PWA)? Bila ya, tombol "Pasang aplikasi" disembunyikan */
 const appTerpasang = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
@@ -1139,7 +1139,7 @@ function shellMember(route, body) {
   const aktif = MNAV_ROOT[route] || route, unread = B ? B.pengumuman.filter(p => !S.read[p.id]).length : 0;
   const jad = B && B.jadwal, judul = MNAV.find(x => x[0] === aktif);
   const fokus = route === 'm/kuis', live = zoomSedangLive(B);
-  const tabBl = route === 'm/kartu' ? 'kosakata' : route === 'm/belajar' ? (S.ui.tabBelajar || 'alur') : '';
+  const tabBl = route === 'm/kartu' || route === 'm/kuiskata' ? 'kosakata' : route === 'm/belajar' ? (S.ui.tabBelajar || 'alur') : '';
   let blS = []; try { if (B) blS = blSemuaLangkah(blStruktur()); } catch (e) { console.error(e); }
   const adaGambar = !!B && (B.materi || []).some(m => m.kelompok === 'ilustrasi');
   const mi = (r, ico, label, on, ekstra = '', attr = '') => `<button class="${on ? 'on' : ''}" data-go="${r}" ${attr} ${on ? 'aria-current="page"' : ''}>${ic(ico)}<span>${label}</span>${ekstra}</button>`;
@@ -1160,7 +1160,7 @@ function shellMember(route, body) {
     <button class="sbtn keluar" data-act="keluar">${ic('logout')}<span>Keluar</span></button></div></aside>
   <header class="topbar"><div class="topbar-in">
     ${route === 'm/beranda' ? `<div class="only-m">${logoMark(38)}</div><div class="f1 tb-tgl"><span class="only-d">${esc(tglHariIni())}</span><b class="only-d">Selamat belajar</b></div>`
-      : `${['m/kuis', 'm/hasil', 'm/kartu'].indexOf(route) > -1 || !judul ? `<button class="btn-ico" data-act="back" aria-label="Kembali">${ic('arrow_back')}</button>` : ''}<h1 class="tt f1 trunc">${esc(S.ui.title || (judul ? judul[2] : ''))}</h1>`}
+      : `${['m/kuis', 'm/hasil', 'm/kartu', 'm/kuiskata'].indexOf(route) > -1 || !judul ? `<button class="btn-ico" data-act="back" aria-label="Kembali">${ic('arrow_back')}</button>` : ''}<h1 class="tt f1 trunc">${esc(S.ui.title || (judul ? judul[2] : ''))}</h1>`}
     ${fokus || !B ? '' : cariBox()}
     <span id="syncDot" class="sync-dot" title="Tersinkron"></span>
     <button class="btn-ico" data-act="tema" aria-label="Ganti tema">${ic(document.documentElement.dataset.theme === 'dark' ? 'light_mode' : 'dark_mode')}</button>
@@ -1998,7 +1998,8 @@ R['m/kartu'] = () => {
         ${k.img ? `<img src="${esc(k.img)}" alt="" class="mt3" style="max-height:120px;object-fit:contain" loading="lazy">` : ''}
         <div class="center tiny muted" style="margin-top:auto">${ic('touch_app')} Sentuh untuk kembali</div></div>
     </div><div class="fc-aksi">${kosaTdIco(k.id)}<button class="btn-ico sm" data-act="lapor" data-tipe="kosakata" data-id="${esc(k.id)}" aria-label="Laporkan">${ic('flag')}</button></div></div>
-    <div class="fc-tombol"><button class="fc-nav" data-act="kartuNav" data-d="-1" aria-label="Sebelumnya">${ic('chevron_left')}</button><button class="btn btn-bad f1" data-act="hafal" data-v="belum">${ic('thumb_down')} Belum Hafal</button><button class="btn btn-ok f1" data-act="hafal" data-v="hafal">${ic('check_circle')} Sudah Hafal</button><button class="fc-nav" data-act="kartuNav" data-d="1" aria-label="Berikutnya">${ic('chevron_right')}</button></div></div>
+    <div class="fc-tombol"><button class="fc-nav" data-act="kartuNav" data-d="-1" aria-label="Sebelumnya">${ic('chevron_left')}</button><button class="btn btn-bad f1" data-act="hafal" data-v="belum">${ic('thumb_down')} Belum Hafal</button><button class="btn btn-ok f1" data-act="hafal" data-v="hafal">${ic('check_circle')} Sudah Hafal</button><button class="fc-nav" data-act="kartuNav" data-d="1" aria-label="Berikutnya">${ic('chevron_right')}</button></div>
+    <button class="btn btn-light btn-block kq-mulai" data-act="kuisKata">${ic('quiz')} Kuis 10 kata</button></div>
     <div class="row card" style="background:linear-gradient(90deg,var(--c-pale),var(--c-s2));box-shadow:none">${stamp('sm')}<p class="small f1">Target hari ini: <b>15 kata hafal</b>. Kamu pasti bisa lulus Kaigo Fukushishi!</p></div></div>`;
 };
 /* Flash card satu layar: tinggi area kartu + tombol mengikuti tinggi layar (HP & laptop) */
@@ -2011,6 +2012,85 @@ function fcPas() {
 }
 AFTER['m/kartu'] = fcPas;
 window.addEventListener('resize', () => fcPas());
+/* ---------- Kuis kosakata 10 kata (27 Des 2026) ----------
+ * Memakai kosakata yang sama dengan flash card, diperiksa di HP (tanpa tabel baru).
+ * Kata yang salah masuk dek Kata sulit lewat antrean sinkron yang sudah ada. */
+const kqArti = k => String(k.arti || '').trim().toLowerCase();
+async function kqMulai(f, label, ulang) {
+  const B = S.boot; if (!B) return;
+  const pool = B.kosakata.filter(cocokKosa(f));
+  const tingkat = k => { const s = B.kosakata_status[k.id]; return s === 'belum' ? 0 : s === 'hafal' ? 3 : k.penting ? 1 : 2; };
+  let ids = ulang || acakList(pool).sort((a, b) => tingkat(a) - tingkat(b)).slice(0, 10).map(k => k.id);
+  if (!ids.length) return toast('Belum ada kosakata', 'warn');
+  // calon pilihan pengecoh: dari dek yang sama, ditambah dek lain bila kurang
+  let calon = acakList(pool).slice(0, 40).map(k => k.id);
+  if (calon.length < 12) calon = calon.concat(acakList(B.kosakata).slice(0, 30).map(k => k.id));
+  const semua = [...new Set(ids.concat(calon))];
+  if (B.kosa_c && semua.some(id => !KD.w[id] && !_kosaCoba[id])) {
+    toast('Memuat kuis…', 'info');
+    try { await kosaMuat(semua); } catch (e) { return toast((e && e.message) || 'Gagal memuat kosakata', 'err'); }
+  }
+  const peta = new Map(B.kosakata.map(k => [k.id, k]));
+  const isi = id => { const k = peta.get(id); return k && k.jp && k.arti ? k : null; };
+  const bahan = semua.map(isi).filter(Boolean), soal = [];
+  acakList(ids).forEach(id => {
+    const k = isi(id); if (!k) return;
+    const pakai = new Set([kqArti(k)]), opsi = [k.arti];
+    for (const x of acakList(bahan)) { if (opsi.length >= 4) break; if (!pakai.has(kqArti(x))) { pakai.add(kqArti(x)); opsi.push(x.arti); } }
+    const acak = acakList(opsi);
+    soal.push({ id, opsi: acak, kunci: acak.indexOf(k.arti) });
+  });
+  if (!soal.length || soal[0].opsi.length < 2) return toast('Kosakata belum cukup untuk kuis', 'warn');
+  S.kuisKata = { f, label, soal, i: 0, pilih: -1, benar: 0, salah: [] };
+  if (S.route === 'm/kuiskata') { render(false); window.scrollTo(0, 0); } else go('m/kuiskata');
+}
+ACT.kuisKata = () => { const F = S.kartu; if (F) return kqMulai(F.f, F.label); };
+ACT.kqLagi = () => { const Q = S.kuisKata; return kqMulai(Q.f, Q.label); };
+ACT.kqUlang = () => { const Q = S.kuisKata; return kqMulai(Q.f, Q.label, Q.salah.slice()); };
+ACT.kqPilih = el => {
+  const Q = S.kuisKata; if (!Q || Q.pilih > -1) return;
+  const q = Q.soal[Q.i]; Q.pilih = num(el.dataset.n);
+  if (Q.pilih === q.kunci) Q.benar++;
+  else { Q.salah.push(q.id); if (!tdAda('kosa', q.id)) tdSet('kosa', q.id, true); }
+  catatAktivitas(); render(false);
+};
+ACT.kqLanjut = () => { const Q = S.kuisKata; if (!Q || Q.pilih < 0) return; Q.i++; Q.pilih = -1; render(false); window.scrollTo(0, 0); };
+R['m/kuiskata'] = () => {
+  const B = S.boot, Q = S.kuisKata; S.ui.title = 'Kuis Kosakata';
+  if (!Q) { setTimeout(() => go('m/belajar', { tab: 'kosakata' }, { replace: true }), 0); return ''; }
+  const kata = id => B.kosakata.find(x => x.id === id) || { jp: '', arti: '' };
+  const kepala = `<div><span class="chip pale jp">${esc(Q.label || 'Semua 科目')}</span></div>`;
+  if (Q.i >= Q.soal.length) {
+    const n = Q.soal.length, v = Q.benar / n;
+    const pesan = v === 1 ? 'Sempurna! Semua benar 🎉' : v >= .8 ? 'Bagus, tinggal sedikit lagi!' : v >= .5 ? 'Lumayan, ulangi yang salah ya!' : 'Tidak apa-apa, coba lagi pelan-pelan.';
+    return `<div class="fc-hal col gap3 ${tgCls('kosa')}">${kepala}
+      <div class="card center"><div class="small muted">Selesai! Nilai kamu</div><div class="kq-nilai ${v >= .8 ? 'ok' : ''}">${Q.benar}/${n}</div><b>${pesan}</b></div>
+      ${Q.salah.length ? `<b class="small">${Q.salah.length} kata perlu diulang · masuk 🔖 Kata sulit</b>
+      ${Q.salah.map(id => { const k = kata(id); return `<div class="card kq-salah"><span class="jp">${furi(k.jp)}</span><span class="small">${esc(k.arti)}</span></div>`; }).join('')}
+      <button class="btn btn-primary btn-block" data-act="kqUlang">Ulangi yang salah</button>` : ''}
+      <button class="btn btn-light btn-block" data-act="kqLagi">Kuis 10 kata lagi</button>
+      <button class="btn btn-light btn-block" data-act="back">Kembali ke Flash Card</button></div>`;
+  }
+  const q = Q.soal[Q.i], k = kata(q.id), sudah = Q.pilih > -1, tepat = Q.pilih === q.kunci;
+  return `<div class="fc-hal col gap3 ${tgCls('kosa')}"><div class="kq-layar">${kepala}
+    <div class="row-b small"><span>Soal ${Q.i + 1} dari ${Q.soal.length}</span><span>Benar: ${Q.benar}</span></div>
+    <div class="bar"><i style="width:${pct(Q.i + 1, Q.soal.length)}%"></i></div>
+    <div class="card kq-tanya"><div class="small muted">Apa arti kata ini?</div><div class="jp kq-kata">${furi(k.jp)}</div></div>
+    ${q.opsi.map((o, n) => { const c = !sudah ? '' : n === q.kunci ? 'benar' : n === Q.pilih ? 'salah' : 'redup';
+      return `<button class="kq-opsi ${c}" data-act="kqPilih" data-n="${n}" ${sudah ? 'aria-disabled="true"' : ''}><i>${c === 'benar' ? '✓' : c === 'salah' ? '✕' : 'ABCD'[n]}</i><span>${esc(o)}</span></button>`; }).join('')}
+    ${sudah ? `<div class="kq-info ${tepat ? 'ok' : 'no'}" role="status"><b>${tepat ? 'Benar!' : 'Belum tepat.'}</b>${k.cid ? ' Contoh: ' + esc(k.cid) : ''}</div>
+    <button class="btn btn-primary btn-block kq-lanjut" data-act="kqLanjut">${Q.i + 1 < Q.soal.length ? 'Lanjut →' : 'Lihat nilai →'}</button>` : ''}</div></div>`;
+};
+/* Tombol Lanjut selalu terlihat di atas menu bawah HP */
+AFTER['m/kuiskata'] = () => {
+  const b = $('.kq-lanjut'); if (!b) return;
+  const nav = $('.bnav'), r = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect() : null;
+  const bawah = r ? window.innerHeight - r.top + 8 : 12;
+  b.style.bottom = bawah + 'px';
+  // geser seperlunya agar penjelasan tidak tertutup tombol Lanjut
+  const lebih = $('.kq-layar').getBoundingClientRect().bottom - (window.innerHeight - bawah);
+  if (lebih > 0) window.scrollBy(0, lebih);
+};
 function kartuTdBtn(id) {
   const on = tdAda('kosa', id);
   return `<button class="btn btn-light btn-block kd-btn ${on ? 'td-on' : ''}" data-act="tandaiKata" data-id="${esc(id)}" aria-pressed="${on}">${ic('bookmark', on ? 'fill' : '')} <span>${on ? 'Tersimpan di Kata sulit · ketuk untuk hapus' : 'Tandai kata sulit'}</span></button>`;
