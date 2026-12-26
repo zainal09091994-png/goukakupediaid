@@ -1641,6 +1641,24 @@ function blStep(l, i, nowKey, target) {
     <div class="meta"><span class="chip ${l.tipe === 'cek' ? 'red' : 'pale'}">${ic(l.ico)} ${l.lbl}</span>${l.done ? `<span class="chip ok">${l.info || 'Selesai'}</span>` : l.info ? `<span class="chip ghost">${l.info}</span>` : ''}${!l.done && target && target[l.key] ? '<span class="chip amber">Target minggu ini</span>' : ''}</div></div>
     ${kunci ? `<button class="btn btn-light btn-sm" disabled>${ic('lock_clock')} Terbuka nanti</button>` : `<button class="btn ${l.done ? 'btn-light' : l.key === nowKey ? 'btn-red' : 'btn-light'} btn-sm" ${l.act}>${l.done ? 'Ulangi' : l.key === nowKey ? ic('play_arrow') + ' Lanjut' : 'Mulai'}</button>`}</div></div>`;
 }
+/* Kartu satu 単元: unit yang sedang dipelajari terbuka, unit lain diringkas satu baris */
+function blUnitKartu(u, nxt, target) {
+  const n = u.n, selesai = u.langkah.filter(l => l.done).length, semua = selesai === u.langkah.length;
+  const kini = !!nxt && nxt.n === n, pilih = S.ui['blU' + n], buka = pilih === undefined ? kini : pilih;
+  const art = UNIT_ART[n] || '', tgt = u.langkah.some(l => !l.done && target[l.key]);
+  const status = semua ? 'selesai' : selesai ? `${selesai} dari ${u.langkah.length} langkah` : 'belum mulai';
+  const kepala = `<span class="bl-u-art">${art}</span><span class="tx"><b class="jp">単元${n} ${esc(TANGEN[n][2])}</b><span class="small muted">Unit ${n} · ${esc(TANGEN[n][3])}${buka ? '' : ' · ' + status}</span></span>`;
+  const atribut = `data-act="blUnit" data-n="${n}" data-o="${buka ? 1 : 0}" aria-expanded="${buka}"`;
+  if (!buka) return `<button class="bl-u ${semua ? 'done' : ''}" ${atribut}>${kepala}${tgt ? '<span class="chip amber bl-u-tgt">Target minggu ini</span>' : ''}<span class="bl-u-dots" aria-hidden="true">${u.langkah.map(l => `<i class="${l.done ? 'ok' : ''}"></i>`).join('')}</span><span class="bl-u-chev">${ic('chevron_right')}</span></button>`;
+  const isi = u.langkah.map((l, i) => {
+    const now = !!nxt && l.key === nxt.key;
+    const nama = l.tipe === 'baca' ? 'Baca materi' : l.tipe === 'kosa' ? 'Flash card' : 'Latihan soal';
+    const ket = l.tipe === 'baca' ? 'Pahami isinya dulu' : l.tipe === 'kosa' ? `${blKosaUnit(n).length} kata · hafal 80%` : `20 soal ${blKamUtama(n, blMatUnit(n))}`;
+    return `<div class="bl-u-st ${l.done ? 'done' : now ? 'now' : ''}"><span class="num">${l.done ? ic('check') : i + 1}</span><b>${nama}</b><span class="ket small muted">${esc(ket)}${!l.done && l.info ? ' · ' + esc(l.info) : ''}</span><button class="btn ${now && !l.done ? 'btn-red' : 'btn-light'} btn-sm" ${l.act}>${l.done ? 'Ulangi' : now ? ic('play_arrow') + ' Lanjut' : 'Mulai'}</button></div>`;
+  }).join('');
+  return `<div class="bl-u buka ${semua ? 'done' : ''}"><button class="bl-u-kepala" ${atribut}>${kepala}${tgt ? '<span class="chip amber bl-u-tgt">Target minggu ini</span>' : semua ? '<span class="chip ok bl-u-tgt">Selesai</span>' : ''}</button><div class="bl-u-steps">${isi}</div></div>`;
+}
+ACT.blUnit = el => { S.ui['blU' + el.dataset.n] = el.dataset.o !== '1'; render(false); };
 /* Pita target minggu ini (jalur reguler): sisa langkah dibagi sisa minggu */
 function blTarget(semua) {
   const u = blUjian(), sisa = semua.filter(l => !l.done), wk = blSenin(), akhirMg = wk + 6 * 86400000;
@@ -1670,8 +1688,8 @@ function blReguler(st) {
     const status = !t.units.length ? '<span class="chip ghost">Segera hadir</span>' : dn === t.langkah.length ? '<span class="chip ok">Selesai</span>' : i === aktif ? '<span class="chip navy">Sedang berjalan</span>' : '<span class="chip ghost">Berikutnya</span>';
     let isi = '';
     if (buka && t.units.length) {
-      let no = 0; isi = '<div class="bl-tl">';
-      t.units.forEach(u => { isi += `<div class="bl-unit jp">単元${u.n} (Unit ${u.n}) ${esc(TANGEN[u.n][2])}</div>` + u.langkah.map(l => blStep(l, ++no, nxt && nxt.key, tg.map)).join(''); });
+      isi = '<div class="bl-tl">';
+      t.units.forEach(u => { isi += blUnitKartu(u, nxt, tg.map); });
       if (t.kurang) isi += `<div class="bl-lagi">＋ ${t.kurang} 単元 (Unit) lagi di tahap ini segera hadir (materi sedang disiapkan)</div>`;
       const c = t.langkah[t.langkah.length - 1]; if (c && c.tipe === 'cek') isi += blStep(c, 0, nxt && nxt.key, tg.map);
       isi += '</div>';
