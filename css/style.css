@@ -1183,3 +1183,6 @@ button.bl-u{cursor:pointer}button.bl-u:hover{border-color:#C9D5F2}
 .kq-opsi i{width:26px;height:26px}
 .kq-info{padding:6px 12px;font-size:12px}
 }
+.bl-u .tx b .u-bintang{display:inline-block}
+.u-bintang{display:inline-block;margin-left:6px;color:#F5A623;letter-spacing:1px;font-size:.95em;white-space:nowrap;line-height:1}
+.u-bintang i{font-style:normal;color:#C9D0DF}
